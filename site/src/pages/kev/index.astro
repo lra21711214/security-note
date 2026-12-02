@@ -117,7 +117,7 @@ const jsonLd = canonicalUrl ? {
               <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
               {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
-              <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+              <span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
             </div>
           </div>
           <div class="feed-right">

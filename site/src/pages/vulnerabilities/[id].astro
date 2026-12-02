@@ -79,26 +79,6 @@ const score = item.cvss == null ? '未評価' : item.cvss.toFixed(1);
 const share = new URL('https://x.com/intent/tweet');
 share.searchParams.set('text', `${item.id}：${item.title}（CVSS ${item.cvssVersion ?? ''}: ${score} / ${fixLabels[fix]}）`);
 if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
-let rawCatalog = '';
-if (isV2) {
-  const raw = structuredClone(item.rawArticle);
-  if (raw.state === 'corrected') {
-    const visibleIds = new Set(item.visible.map(({ id }) => id));
-    raw.summary = { text: raw.correction.reason, sourceIds: raw.correction.sourceIds };
-    raw.distributions = raw.distributions.filter(({ id }) => visibleIds.has(id));
-    if (raw.versionOverview) {
-      raw.versionOverview.distributionIds = raw.versionOverview.distributionIds.filter((id) => visibleIds.has(id));
-      if (!raw.versionOverview.distributionIds.length) delete raw.versionOverview;
-      else delete raw.versionOverview.note;
-    }
-    if (raw.platformGuides) raw.platformGuides = raw.platformGuides.filter(({ distributionIds }) => distributionIds.every((id) => visibleIds.has(id)));
-    delete raw.details;
-    delete raw.scope;
-    delete raw.mitigationGuide;
-    delete raw.verifyItems;
-  }
-  rawCatalog = JSON.stringify(raw, null, 2);
-}
 ---
 <Page title={`${item.id} ${item.title}`} description={item.summary} path={path} noindex={item.noindex} jsonLd={jsonLd} ogType="article" ogImage={ogImagePath}>
   <div class="article-v5">
@@ -119,10 +99,15 @@ if (isV2) {
             {item.cvePublishedAt && <>
               <span class="hero-sep" aria-hidden="true">·</span><span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
             </>}
-            <span class="hero-sep" aria-hidden="true">·</span><span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+            <span class="hero-sep" aria-hidden="true">·</span><span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
           </div>
           <h1>{item.title}</h1>
           <p class="article-lead"><ArticleText text={item.summary} /></p>
+          <aside class="ai-disclosure" aria-label="記事の作成方法と免責">
+            <p>
+              本記事は公開されている公式一次情報をもとに、AI による日本語要約および自動検証を経て作成しています（<a href={sitePath('about/')}>作成・検証方針</a>）。最終的な影響範囲の確認や対応判断の際は、必ず末尾の「<a href={isV2 ? '#sec-sources' : '#sources'}>一次情報・出典</a>」にある公式告知もあわせてご確認ください。
+            </p>
+          </aside>
           {item.demo && <p class="notice">架空のアドバイザリです。実際の対策には利用できません。</p>}
           {!item.demo && item.noindex && <p class="notice">公開前の記事候補です。</p>}
         </header>
@@ -135,7 +120,7 @@ if (isV2) {
         </details>
 
         <div class="prose">
-          {isV2 ? <DistributionArticle item={item} rawCatalog={rawCatalog} /> : <>
+          {isV2 ? <DistributionArticle item={item} /> : <>
           <section id="impact">
             <h2>対象・評価</h2>
             <p>{item.product} ／ {item.distribution}</p>
@@ -190,7 +175,7 @@ if (isV2) {
               <div class="meta-dl-row"><dt>悪用</dt><dd>{exploitLabels[exploit]}</dd></div>
               <div class="meta-dl-row"><dt>対応</dt><dd class:list={[{ 'ver-fixed': fix === 'available' }]}>{fixLabels[fix]}</dd></div>
               {item.cvePublishedAt && <div class="meta-dl-row"><dt>CVE公開</dt><dd class="mono"><time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></dd></div>}
-              <div class="meta-dl-row"><dt>更新</dt><dd class="mono"><time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></dd></div>
+              <div class="meta-dl-row"><dt>記事更新日</dt><dd class="mono"><time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></dd></div>
             </dl>
           </section>
           <nav class="aside-section desktop-toc" aria-label="この記事の目次">

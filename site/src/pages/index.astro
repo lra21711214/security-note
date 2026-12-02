@@ -209,7 +209,7 @@ const jsonLd = homeUrl ? {
             <select class="sort-select" data-sort aria-label="並び順">
               <option value="added" selected>追加順</option>
               <option value="cve">CVE公開順</option>
-              <option value="updated">更新順</option>
+              <option value="updated">記事更新順</option>
               <option value="cvss">CVSS順</option>
             </select>
           </div>
@@ -233,7 +233,7 @@ const jsonLd = homeUrl ? {
                   <span>{item.product}</span>
                   {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
                   {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
-                  <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+                  <span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
                   {item.demo && <span>架空データ</span>}
                 </div>
               </div>

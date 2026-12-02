@@ -1,12 +1,11 @@
 ---
 import { displayDate, exploitFullLabels } from '../lib/presentation';
-import { sitePath } from '../lib/urls';
 import ArticleText from './ArticleText.astro';
 import ArticleCode from './ArticleCode.astro';
 import ArticleCitations from './ArticleCitations.astro';
 import ArticleVersions from './ArticleVersions.astro';
 
-const { item, rawCatalog } = Astro.props;
+const { item } = Astro.props;
 const active = item.state !== 'withdrawn';
 const routes = item.visible;
 const routeIds = new Set(routes.map(({ id }) => id));
@@ -185,16 +184,4 @@ for (const group of groupSteps('verify')) {
   {history.length ? <ul class="history-list">{history.map(({ at, reason, sourceIds }) => <li>
     <time datetime={at}>{displayDate(at)}</time><ArticleText text={reason} /><ArticleCitations sources={item.sources} ids={sourceIds} />
   </li>)}</ul> : <p>更新履歴はありません。</p>}
-  <aside class="ai-disclosure" aria-label="記事の作成方法と免責">
-    <p>
-      本記事は公開されている公式一次情報をもとに、AI による日本語要約および自動検証を経て作成しています（<a href={sitePath('about/')}>作成・検証方針</a>）。最終的な影響範囲の確認や対応判断の際は、必ず上記「一次情報・出典」の公式告知もあわせてご確認ください。
-    </p>
-  </aside>
-  <details class="raw-json-drawer">
-    <summary><code class="mono">catalog/{item.id.toLowerCase()}.json</code>{corrected && '（訂正反映済み）'}</summary>
-    <div class="raw-json-body">
-      <button type="button" class="copy-btn" data-copy-target="raw-json-code">コピー</button>
-      <pre tabindex="0"><code id="raw-json-code">{rawCatalog}</code></pre>
-    </div>
-  </details>
 </section>
