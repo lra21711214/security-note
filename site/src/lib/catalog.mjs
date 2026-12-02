@@ -115,10 +115,12 @@ function validateDistributionArticle(article, name, demo) {
   const visible = distributions.filter(({ id }) => !article.correction?.distributionIds.includes(id));
   const assessment = article.cvssAssessments[0];
   const cvss = assessment?.score ?? null;
+  const confirmedExploit = article.exploitation?.status === 'confirmed';
+  const hasJpAlert = article.sources.some((s) => s.id === 'jpcert-at' || s.id === 'ipa-alert');
   return {
     ...article, rawArticle: article, demo, distributions, visible, summary: article.correction?.reason ?? article.summary.text,
     noindex: demo || article.publishedAt === null,
-    listed: demo || (cvss !== null && cvss >= 7.0),
+    listed: demo || confirmedExploit || hasJpAlert || (cvss !== null && cvss >= 7.0),
     fixed: visible.map(({ fix }) => fix.version).filter(Boolean).join(' / ') || null,
     cvss, cvssVersion: assessment?.version ?? null,
   };
