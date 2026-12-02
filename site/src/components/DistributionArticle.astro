@@ -1,0 +1,200 @@
+---
+import { displayDate, exploitFullLabels } from '../lib/presentation';
+import { sitePath } from '../lib/urls';
+import ArticleText from './ArticleText.astro';
+import ArticleCode from './ArticleCode.astro';
+import ArticleCitations from './ArticleCitations.astro';
+import ArticleVersions from './ArticleVersions.astro';
+
+const { item, rawCatalog } = Astro.props;
+const active = item.state !== 'withdrawn';
+const routes = item.visible;
+const routeIds = new Set(routes.map(({ id }) => id));
+const corrected = item.state === 'corrected';
+const scope = corrected ? undefined : item.scope;
+const overview = item.versionOverview;
+const overviewRoutes = overview ? routes.filter(({ id }) => overview.distributionIds.includes(id)) : routes;
+const versionRows = overviewRoutes.length ? overviewRoutes : routes;
+const conditions = [...new Set<string>(routes.map(({ impact }) => impact.conditions).filter(Boolean))];
+const mitigation = corrected ? undefined : item.mitigationGuide;
+const verifyItems = corrected ? undefined : item.verifyItems;
+const procedureStatus = {
+  unknown: '未確認です。',
+  not_documented: '確認した公式資料に記載がありません。',
+  not_applicable: 'この配布経路には適用されません。',
+};
+const providers = [...new Set<string>(routes.map(({ provider }) => provider))];
+const groupSteps = (key: string, entries = routes) => {
+  const groups = new Map<string, { provider: string; text: string; sourceIds: string[]; commands: Map<string, string[]> }>();
+  for (const route of entries) {
+    const step = route.procedures[key];
+    if (key === 'update' && route.fix.status !== 'available' && step.status === 'available') continue;
+    const text = step.text ?? procedureStatus[step.status];
+    const groupKey = JSON.stringify([route.provider, text]);
+    const group = groups.get(groupKey) ?? { provider: route.provider, text, sourceIds: [], commands: new Map() };
+    group.sourceIds = [...new Set([...group.sourceIds, ...step.sourceIds])];
+    if (step.command) group.commands.set(step.command, [...(group.commands.get(step.command) ?? []), route.release]);
+    groups.set(groupKey, group);
+  }
+  return [...groups.values()];
+};
+const customPanels = item.platformGuides?.flatMap((guide) => {
+  // A shared example may mention a corrected route even when other routes remain.
+  if (!guide.distributionIds.every((id) => routeIds.has(id))) return [];
+  const selected = routes.filter(({ id }) => guide.distributionIds.includes(id));
+  return selected.length ? [{ id: guide.id, label: guide.label, routes: selected, guide }] : [];
+}) ?? [];
+const included = new Set(customPanels.flatMap((panel) => panel.routes.map(({ id }) => id)));
+const fallbackPanels = providers.flatMap((provider, index) => {
+  const selected = routes.filter((route) => route.provider === provider && !included.has(route.id));
+  let id = `provider-${index}`;
+  while (customPanels.some((panel) => panel.id === id)) id = `fallback-${id}`;
+  return selected.length ? [{ id, label: provider, routes: selected, guide: undefined }] : [];
+});
+const panels = [...customPanels, ...fallbackPanels];
+const hasProcedureCommands = panels.some(({ routes: entries, guide }) => (
+  Boolean(guide?.check?.command || guide?.update?.command)
+  || entries.some((route) => Boolean(route.procedures.check.command || route.procedures.update.command))
+));
+const history = [...item.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+const fallbackVerify = new Map<string, Set<string>>();
+for (const group of groupSteps('verify')) {
+  fallbackVerify.set(group.text, new Set([...(fallbackVerify.get(group.text) ?? []), ...group.sourceIds]));
+}
+---
+{!active && <p class="notice">このアドバイザリは撤回されています。経緯は出典・更新履歴をご覧ください。</p>}
+{active && <>
+  <section id="sec-details">
+    <h2>脆弱性の詳細</h2>
+    {corrected && item.correction
+      ? <p><ArticleText text={item.correction.reason} /><ArticleCitations sources={item.sources} ids={item.correction.sourceIds} /></p>
+      : <>
+        <p><ArticleText text={item.details.text} /><ArticleCitations sources={item.sources} ids={item.details.sourceIds} /></p>
+        {item.details.steps?.length > 0 && <ol>{item.details.steps.map((step) => <li><ArticleText text={step} /></li>)}</ol>}
+      </>}
+  </section>
+
+  {(scope || conditions.length > 0) && <section id="sec-scope">
+    <h2>影響を受ける条件と対象外の構成</h2>
+    {scope ? <>
+      <h3>確認・対応が必要な構成</h3>
+      <ul>{scope.affected.map((text) => <li><ArticleText text={text} /></li>)}</ul>
+      <h3>本件の直接対象外となる構成</h3>
+      <ul>{scope.unaffected.map((text) => <li><ArticleText text={text} /></li>)}</ul>
+      {scope.note && <div class="doc-note"><ArticleText text={scope.note} /></div>}
+      <ArticleCitations sources={item.sources} ids={scope.sourceIds} />
+    </> : <ul>{conditions.map((text) => <li><ArticleText text={text} /></li>)}</ul>}
+  </section>}
+
+  <section id="sec-versions">
+    <h2>影響バージョンと修正版</h2>
+    {versionRows.length ? <ArticleVersions routes={versionRows} caption={overviewRoutes.length ? overview?.heading ?? '配布経路別の影響範囲と修正版' : '配布経路別の影響範囲と修正版'} /> : <p>現在表示できる配布経路はありません。</p>}
+    {!corrected && overview?.note && <div class="doc-note">
+      <ArticleText text={overview.note} /><ArticleCitations sources={item.sources} ids={overview.sourceIds} />
+    </div>}
+  </section>
+
+  {panels.length > 0 && <>
+    <section id="sec-procedures">
+      <h2>確認とアップデート</h2>
+      {hasProcedureCommands && (
+        <p class="procedure-caveat">
+          記載のコマンドは標準環境向けの参考例です。ご利用の OS・パッケージ管理ツール・依存関係に合わせて適宜読み替え、事前検証のうえ実施してください。
+        </p>
+      )}
+      {panels.length > 1 && <div class="os-tabs" role="tablist" aria-label="配布形態" hidden>
+        {panels.map((panel) => <button class="os-tab-btn" type="button" role="tab" id={`tab-${panel.id}`}
+          aria-controls={`panel-${panel.id}`} aria-selected="false" data-platform={panel.id}>{panel.label}</button>)}
+      </div>}
+      {panels.map(({ id, label, routes: entries, guide }) => (
+        <div class="platform-panel" id={`panel-${id}`} data-panel={id}
+          role={panels.length > 1 ? 'tabpanel' : undefined}
+          aria-labelledby={panels.length > 1 ? `tab-${id}` : undefined}
+          aria-label={panels.length === 1 ? label : undefined}>
+          {panels.length > 1 && <p class="panel-heading"><strong>{label}</strong></p>}
+          {guide?.showTable && <>
+            <h3>OS リリース別の修正パッケージ版</h3>
+            <ArticleVersions routes={entries} caption={label} sources={item.sources} />
+          </>}
+          {['check', 'update'].map((key) => {
+            const step = guide?.[key];
+            return <>
+              <h3>{key === 'check' ? guide?.showTable ? '導入済みパッケージの確認' : '実行中バージョンの確認' : 'アップデート手順と運用影響'}</h3>
+              {step ? <>
+                <p><ArticleText text={step.text} /><ArticleCitations sources={item.sources} ids={step.sourceIds} /></p>
+                {step.command && <ArticleCode id={`${id}-${key}-command`} label={step.commandLabel} content={step.command} />}
+                {step.outputExample && <ArticleCode id={`${id}-${key}-output`} label={step.outputExampleLabel} content={step.outputExample} copy={false} />}
+                {step.notes?.length > 0 && <div class="doc-note"><ul>{step.notes.map(({ label, text }) => (
+                  <li><strong>{label}</strong> <ArticleText text={text} /></li>
+                ))}</ul></div>}
+              </> : groupSteps(key, entries).map((group, groupIndex) => <>
+                <p><ArticleText text={group.text} /><ArticleCitations sources={item.sources} ids={group.sourceIds} /></p>
+                {[...group.commands].map(([command, releases], index) => <ArticleCode
+                  id={`${id}-${key}-${groupIndex}-${index}`} label={releases.join(' / ')} content={command} />)}
+              </>)}
+              {key === 'update' && entries.some(({ fix }) => fix.status !== 'available') &&
+                <div class="doc-note">修正版が確認できる配布経路は上の表でご確認ください。</div>}
+            </>;
+          })}
+        </div>
+      ))}
+    </section>
+
+    <section id="sec-mitigation">
+      <h2>暫定対策</h2>
+      {mitigation ? <>
+        <p><ArticleText text={mitigation.intro} /><ArticleCitations sources={item.sources} ids={mitigation.sourceIds} /></p>
+        <ol>{mitigation.steps.map((text) => <li><ArticleText text={text} /></li>)}</ol>
+        {mitigation.code && <ArticleCode id="mitigation-code" label={mitigation.code.label} content={mitigation.code.content} />}
+        {mitigation.note && <div class="doc-note"><ArticleText text={mitigation.note} /></div>}
+        {groupSteps('mitigation').filter(({ text }) => Object.values(procedureStatus).includes(text)).map(({ provider, text, sourceIds }) =>
+          <p class="doc-note"><strong>{provider} </strong>{text}<ArticleCitations sources={item.sources} ids={sourceIds} /></p>)}
+      </> : groupSteps('mitigation').map(({ provider, text, sourceIds, commands }, groupIndex) => <>
+        <p>{providers.length > 1 && <strong>{provider} </strong>}<ArticleText text={text} /><ArticleCitations sources={item.sources} ids={sourceIds} /></p>
+        {[...commands].map(([content, releases], index) =>
+          <ArticleCode id={`mitigation-${groupIndex}-${index}`} label={releases.join(' / ')} content={content} />)}
+      </>)}
+    </section>
+
+    <section id="sec-verify">
+      <h2>対応後の確認</h2>
+      <ul>{(verifyItems ?? [...fallbackVerify].map(([text, ids]) => ({ text, sourceIds: [...ids] }))).map(({ text, sourceIds }) =>
+        <li><ArticleText text={text} /><ArticleCitations sources={item.sources} ids={sourceIds} /></li>)}</ul>
+    </section>
+  </>}
+</>}
+
+<section id="sec-sources">
+  <h2>評価・出典・更新履歴</h2>
+  <h3>CVSS 評価と内訳</h3>
+  <dl class="eval-dl">
+    {item.cvssAssessments.length === 0 && <div class="eval-row"><dt>CVSS</dt><dd>未評価</dd></div>}
+    {item.cvssAssessments.map((assessment) => <>
+      <div class="eval-row"><dt>CVSS {assessment.version}</dt><dd><strong>{assessment.score.toFixed(1)}</strong>（{assessment.publisher}）<ArticleCitations sources={item.sources} ids={assessment.sourceIds} /></dd></div>
+      {assessment.vector && <div class="eval-row"><dt>ベクトル</dt><dd><code class="vector-str">{assessment.vector}</code></dd></div>}
+      {assessment.breakdown?.map(({ label, text }) => <div class="eval-row"><dt>{label}</dt><dd><ArticleText text={text} /></dd></div>)}
+    </>)}
+    <div class="eval-row"><dt>悪用状況</dt><dd>{exploitFullLabels[item.exploitation.status]}<ArticleCitations sources={item.sources} ids={item.exploitation.sourceIds} /></dd></div>
+  </dl>
+  <h3>一次情報・出典</h3>
+  <ol class="sources-ol">{item.sources.map((source) => <li id={`source-${source.id}`}>
+    <a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a>
+    <time class="src-date" datetime={source.checkedAt}>確認 {displayDate(source.checkedAt)}</time>
+  </li>)}</ol>
+  <h3>更新履歴</h3>
+  {history.length ? <ul class="history-list">{history.map(({ at, reason, sourceIds }) => <li>
+    <time datetime={at}>{displayDate(at)}</time><ArticleText text={reason} /><ArticleCitations sources={item.sources} ids={sourceIds} />
+  </li>)}</ul> : <p>更新履歴はありません。</p>}
+  <aside class="ai-disclosure" aria-label="記事の作成方法と免責">
+    <p>
+      本記事は公開されている公式一次情報をもとに、AI による日本語要約および自動検証を経て作成しています（<a href={sitePath('about/')}>作成・検証方針</a>）。最終的な影響範囲の確認や対応判断の際は、必ず上記「一次情報・出典」の公式告知もあわせてご確認ください。
+    </p>
+  </aside>
+  <details class="raw-json-drawer">
+    <summary><code class="mono">catalog/{item.id.toLowerCase()}.json</code>{corrected && '（訂正反映済み）'}</summary>
+    <div class="raw-json-body">
+      <button type="button" class="copy-btn" data-copy-target="raw-json-code">コピー</button>
+      <pre tabindex="0"><code id="raw-json-code">{rawCatalog}</code></pre>
+    </div>
+  </details>
+</section>

@@ -1,0 +1,28 @@
+---
+import ArticleCitations from './ArticleCitations.astro';
+
+const { routes, caption, sources } = Astro.props;
+const impactLabels = { not_affected: '影響なし', unknown: '未確認' };
+const fixLabels = { not_available: '未提供', unknown: '未確認' };
+---
+<div class="table-scroll" role="region" aria-label={caption} tabindex="0">
+  <table class="spec-table">
+    <caption>{caption}</caption>
+    <thead><tr>
+      <th scope="col">{sources ? 'OS リリース' : '配布元・リリース'}</th><th scope="col">パッケージ</th>
+      {!sources && <th scope="col">影響バージョン</th>}<th scope="col">修正版</th>
+      {sources && <th scope="col">告知</th>}
+    </tr></thead>
+    <tbody>{routes.map((route, index) => (
+      <tr class:list={[{ 'group-sep': index > 0 && route.provider !== routes[index - 1].provider }]}>
+        <th scope="row">{route.release}<span class="route-provider">{route.provider}</span></th>
+        <td><code>{route.package}</code></td>
+        {!sources && <td class="mono">{route.impact.versions ?? impactLabels[route.impact.status]}</td>}
+        <td class:list={['mono', { 'ver-fixed': route.fix.status === 'available' }]}>
+          {route.fix.version ?? (route.impact.status === 'not_affected' ? '適用外' : fixLabels[route.fix.status])}
+        </td>
+        {sources && <td><ArticleCitations sources={sources} ids={route.fix.sourceIds} /></td>}
+      </tr>
+    ))}</tbody>
+  </table>
+</div>

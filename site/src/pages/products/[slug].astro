@@ -1,0 +1,183 @@
+---
+import Page from '../../layouts/Page.astro';
+import { loadCatalog } from '../../lib/catalog.mjs';
+import { displayDate, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { classifyCategory, searchAliasesFor } from '../../lib/taxonomy';
+import { advisoryPath, productPath, productSlug, sitePath } from '../../lib/urls';
+
+export function getStaticPaths() {
+  const listed = loadCatalog().filter((item) => item.listed);
+  const bySlug = new Map<string, { slug: string; productName: string; items: typeof listed }>();
+
+  for (const item of listed) {
+    const slug = productSlug(item.product);
+    const existing = bySlug.get(slug);
+    if (existing) {
+      existing.items.push(item);
+    } else {
+      bySlug.set(slug, { slug, productName: item.product, items: [item] });
+    }
+  }
+
+  return [...bySlug.values()].map((entry) => ({
+    params: { slug: entry.slug },
+    props: { productName: entry.productName, items: entry.items },
+  }));
+}
+
+const { productName, items } = Astro.props;
+const preview = !items.some((item) => !item.noindex);
+const rows = items.map((item) => {
+  const aliases = searchAliasesFor(item.product, item.title, item.visible);
+  return {
+    item,
+    aliases,
+    exploit: exploitStatus(item),
+    fix: fixStatus(item),
+    fixedText: fixedSummary(item),
+  };
+});
+
+const category = classifyCategory(productName, items[0]?.title ?? '');
+const kevCount = rows.filter(({ exploit }) => exploit === 'confirmed').length;
+const unfixedCount = rows.filter(({ fix }) => fix === 'unavailable' || fix === 'partial').length;
+const latestAt = items.length
+  ? [...items].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0].updatedAt
+  : null;
+const pagePath = productPath(productName);
+const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
+const description = `${productName} に関する脆弱性（CVE）${rows.length}件${kevCount > 0 ? `（悪用確認済み ${kevCount}件）` : ''}の影響範囲・修正版・確認手順を日本語でまとめています。`;
+const jsonLd = canonicalUrl ? {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: `${productName} の脆弱性一覧 | ${siteName}`,
+      description,
+      url: canonicalUrl,
+      inLanguage: 'ja',
+      ...(latestAt ? { dateModified: latestAt } : {}),
+      about: {
+        '@type': 'SoftwareApplication',
+        name: productName,
+      },
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: rows.length,
+        itemListElement: rows.slice(0, 50).map(({ item }, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: new URL(advisoryPath(item.id), Astro.site).href,
+          name: `${item.id} ${item.title}`,
+        })),
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '一覧', item: new URL(sitePath(), Astro.site).href },
+        { '@type': 'ListItem', position: 2, name: '製品', item: new URL(sitePath('products/'), Astro.site).href },
+        { '@type': 'ListItem', position: 3, name: productName, item: canonicalUrl },
+      ],
+    },
+  ],
+} : null;
+---
+<Page title={`${productName} の脆弱性一覧`} description={description} path={pagePath} noindex={preview} activeNav="products" jsonLd={jsonLd}>
+  <nav class="breadcrumb" aria-label="パンくず">
+    <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
+    <a href={sitePath('products/')}>製品</a><span aria-hidden="true">/</span>
+    <span>{productName}</span>
+  </nav>
+
+  <section class="feed-card" data-product-feed aria-labelledby="product-heading">
+    <div class="feed-toolbar">
+      <div class="feed-toolbar-left">
+        <h1 id="product-heading" class="tabular">{productName} の脆弱性<span class="collection-count" data-product-feed-count>{rows.length}件</span></h1>
+      </div>
+      {rows.length > 1 && (
+        <div class="feed-toolbar-right">
+          {kevCount > 0 && (
+            <button type="button" class="collection-toggle" data-kev-toggle aria-pressed="false" hidden>
+              KEV のみ（{kevCount}）
+            </button>
+          )}
+          <input class="toolbar-search" type="search" data-product-feed-search aria-label={`${productName} のCVEを絞り込み`} placeholder="CVE・キーワードで絞り込み" autocomplete="off" />
+        </div>
+      )}
+    </div>
+
+    <div class="collection-intro tabular">
+      <p>
+        分野：<a href={`${sitePath()}?category=${encodeURIComponent(category.id)}`}>{category.label}</a>
+        {latestAt && <> · 最終更新 <time datetime={latestAt}>{displayDate(latestAt)}</time></>}
+        {kevCount > 0 && <> · <a href={sitePath('kev/')}>悪用確認済み（KEV）{kevCount}件</a></>}
+        {unfixedCount > 0 && <> · 未修正あり {unfixedCount}件</>}
+      </p>
+    </div>
+
+    <p class="empty-feed" data-product-feed-empty hidden>該当なし</p>
+
+    <ul class="advisory-feed">
+      {rows.map(({ item, aliases, exploit, fix, fixedText }) => (
+        <li
+          class="feed-item"
+          data-product-feed-row
+          data-kev={exploit === 'confirmed' ? '1' : '0'}
+          data-search={`${item.id} ${item.title} ${item.summary} ${aliases}`}
+        >
+          <div>
+            <div class="feed-title-row">
+              <a class="feed-title" href={advisoryPath(item.id)}>{item.title}</a>
+            </div>
+            <div class="feed-meta tabular">
+              <code class="feed-cve">{item.id}</code>
+              {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
+              <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+            </div>
+          </div>
+          <div class="feed-right">
+            <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+              {item.cvss?.toFixed(1) ?? '—'}
+            </span>
+            {exploit === 'confirmed' && <span class="label label-kev">KEV</span>}
+            {(fix === 'unavailable' || fix === 'partial') && <span class="label label-warn">{fixLabels[fix]}</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Page>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-product-feed]');
+  const search = root?.querySelector<HTMLInputElement>('[data-product-feed-search]');
+  const kevBtn = root?.querySelector<HTMLButtonElement>('[data-kev-toggle]');
+  const rows = [...(root?.querySelectorAll<HTMLElement>('[data-product-feed-row]') ?? [])];
+  const count = root?.querySelector<HTMLElement>('[data-product-feed-count]');
+  const empty = root?.querySelector<HTMLElement>('[data-product-feed-empty]');
+
+  let onlyKev = false;
+  function applyFilter() {
+    const q = (search?.value ?? '').normalize('NFKC').trim().toLowerCase();
+    let visible = 0;
+    for (const row of rows) {
+      const hay = (row.dataset.search ?? '').normalize('NFKC').toLowerCase();
+      const ok = (!q || hay.includes(q)) && (!onlyKev || row.dataset.kev === '1');
+      row.hidden = !ok;
+      if (ok) visible++;
+    }
+    if (count) count.textContent = visible === rows.length ? `${visible}件` : `${visible} / ${rows.length}件`;
+    if (empty) empty.hidden = visible > 0 || rows.length === 0;
+  }
+
+  if (kevBtn) {
+    kevBtn.hidden = false;
+    kevBtn.addEventListener('click', () => {
+      onlyKev = !onlyKev;
+      kevBtn.setAttribute('aria-pressed', String(onlyKev));
+      applyFilter();
+    });
+  }
+  search?.addEventListener('input', applyFilter);
+</script>

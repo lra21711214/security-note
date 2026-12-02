@@ -1,0 +1,292 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "title", "product", "state", "summary", "details", "cvssAssessments", "exploitation", "publishedAt", "updatedAt", "distributions", "sources", "history"],
+  "properties": {
+    "schemaVersion": { "const": 2 },
+    "id": { "type": "string", "pattern": "^(CVE|DEMO)-[0-9]{4}-[0-9]{4,}$" },
+    "title": { "$ref": "#/definitions/text" },
+    "product": { "$ref": "#/definitions/text" },
+    "state": { "enum": ["active", "corrected", "withdrawn"] },
+    "summary": { "$ref": "#/definitions/claim" },
+    "details": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "sourceIds"],
+      "properties": {
+        "text": { "$ref": "#/definitions/text" },
+        "steps": { "$ref": "#/definitions/textList" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["affected", "unaffected", "sourceIds"],
+      "properties": {
+        "affected": { "$ref": "#/definitions/textList" },
+        "unaffected": { "$ref": "#/definitions/textList" },
+        "note": { "$ref": "#/definitions/text" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "versionOverview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["distributionIds", "sourceIds"],
+      "properties": {
+        "heading": { "$ref": "#/definitions/text" },
+        "distributionIds": { "$ref": "#/definitions/evidence" },
+        "note": { "$ref": "#/definitions/text" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "platformGuides": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["id", "label", "distributionIds", "check", "update"],
+        "properties": {
+          "id": { "$ref": "#/definitions/key" },
+          "label": { "$ref": "#/definitions/text" },
+          "distributionIds": { "$ref": "#/definitions/evidence" },
+          "showTable": { "type": "boolean" },
+          "check": { "$ref": "#/definitions/guideStep" },
+          "update": { "$ref": "#/definitions/guideStep" }
+        }
+      }
+    },
+    "mitigationGuide": {
+      "type": "object", "additionalProperties": false,
+      "required": ["intro", "steps", "sourceIds"],
+      "properties": {
+        "intro": { "$ref": "#/definitions/text" },
+        "steps": { "$ref": "#/definitions/textList" },
+        "note": { "$ref": "#/definitions/text" },
+        "code": {
+          "type": "object", "additionalProperties": false, "required": ["label", "content"],
+          "properties": {
+            "label": { "$ref": "#/definitions/text" },
+            "content": { "$ref": "#/definitions/codeText" }
+          }
+        },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "verifyItems": {
+      "type": "array", "minItems": 1,
+      "items": { "$ref": "#/definitions/claim" }
+    },
+    "cvssAssessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["publisher", "version", "score", "sourceIds"],
+        "properties": {
+          "publisher": { "$ref": "#/definitions/text" },
+          "version": { "enum": ["3.0", "3.1", "4.0"] },
+          "score": { "type": "number", "minimum": 0, "maximum": 10 },
+          "breakdown": { "$ref": "#/definitions/labeledNotes" },
+          "vector": { "$ref": "#/definitions/text" },
+          "sourceIds": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "exploitation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "sourceIds"],
+      "properties": {
+        "status": { "enum": ["confirmed", "not_reported", "unknown"] },
+        "sourceIds": { "$ref": "#/definitions/sourceIds" }
+      },
+      "allOf": [
+        { "if": { "properties": { "status": { "enum": ["confirmed", "not_reported"] } } }, "then": { "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } } } }
+      ]
+    },
+    "publishedAt": { "anyOf": [{ "$ref": "#/definitions/time" }, { "type": "null" }] },
+    "updatedAt": { "$ref": "#/definitions/time" },
+    "distributions": { "type": "array", "items": { "$ref": "#/definitions/distribution" } },
+    "sources": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "url", "checkedAt"],
+        "properties": {
+          "id": { "$ref": "#/definitions/key" },
+          "label": { "$ref": "#/definitions/text" },
+          "url": { "type": "string", "pattern": "^https://" },
+          "checkedAt": { "$ref": "#/definitions/time" }
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["at", "reason", "distributionIds", "sourceIds"],
+        "properties": {
+          "at": { "$ref": "#/definitions/time" },
+          "reason": { "$ref": "#/definitions/text" },
+          "distributionIds": { "$ref": "#/definitions/sourceIds" },
+          "sourceIds": { "$ref": "#/definitions/evidence" }
+        }
+      }
+    },
+    "correction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reason", "distributionIds", "sourceIds"],
+      "properties": {
+        "reason": { "$ref": "#/definitions/text" },
+        "distributionIds": { "$ref": "#/definitions/evidence" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "withdrawn" } } },
+      "then": { "properties": { "distributions": { "type": "array", "maxItems": 0 } } },
+      "else": { "properties": { "distributions": { "type": "array", "minItems": 1 } } }
+    },
+    {
+      "if": { "properties": { "state": { "const": "corrected" } } },
+      "then": { "required": ["correction"] },
+      "else": { "properties": { "correction": false } }
+    }
+  ],
+  "definitions": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "key": { "type": "string", "pattern": "^[a-z0-9]+(?:[.-][a-z0-9]+)*$" },
+    "time": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})$" },
+    "sourceIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/key" } },
+    "evidence": { "allOf": [{ "$ref": "#/definitions/sourceIds" }, { "type": "array", "minItems": 1 }] },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "sourceIds"],
+      "properties": {
+        "text": { "$ref": "#/definitions/text" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "textList": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/text" } },
+    "codeText": { "type": "string", "maxLength": 2000, "pattern": "\\S" },
+    "labeledNotes": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["label", "text"],
+        "properties": {
+          "label": { "$ref": "#/definitions/text" },
+          "text": { "$ref": "#/definitions/text" }
+        }
+      }
+    },
+    "guideStep": {
+      "type": "object", "additionalProperties": false, "required": ["text", "sourceIds"],
+      "dependencies": {
+        "commandLabel": ["command"], "command": ["commandLabel"],
+        "outputExampleLabel": ["outputExample"], "outputExample": ["outputExampleLabel"]
+      },
+      "properties": {
+        "text": { "$ref": "#/definitions/text" },
+        "commandLabel": { "$ref": "#/definitions/text" },
+        "command": { "type": "string", "maxLength": 1000, "pattern": "\\S" },
+        "outputExampleLabel": { "$ref": "#/definitions/text" },
+        "outputExample": { "$ref": "#/definitions/codeText" },
+        "notes": { "$ref": "#/definitions/labeledNotes" },
+        "sourceIds": { "$ref": "#/definitions/evidence" }
+      }
+    },
+    "distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "provider", "release", "package", "checkedAt", "impact", "fix", "procedures"],
+      "properties": {
+        "id": { "$ref": "#/definitions/key" },
+        "provider": { "$ref": "#/definitions/text" },
+        "release": { "$ref": "#/definitions/text" },
+        "package": { "$ref": "#/definitions/text" },
+        "checkedAt": { "anyOf": [{ "$ref": "#/definitions/time" }, { "type": "null" }] },
+        "impact": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "sourceIds"],
+          "properties": {
+            "status": { "enum": ["affected", "not_affected", "unknown"] },
+            "versions": { "$ref": "#/definitions/text" },
+            "conditions": { "$ref": "#/definitions/text" },
+            "sourceIds": { "$ref": "#/definitions/sourceIds" }
+          },
+          "allOf": [
+            { "if": { "properties": { "status": { "const": "affected" } } }, "then": { "required": ["versions", "conditions"] } },
+            { "if": { "properties": { "status": { "enum": ["affected", "not_affected"] } } }, "then": { "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } } } },
+            { "if": { "properties": { "status": { "const": "unknown" } } }, "then": { "properties": { "versions": false, "conditions": false } } }
+          ]
+        },
+        "fix": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "sourceIds"],
+          "properties": {
+            "status": { "enum": ["available", "not_available", "unknown"] },
+            "version": { "$ref": "#/definitions/text" },
+            "sourceIds": { "$ref": "#/definitions/sourceIds" }
+          },
+          "allOf": [
+            { "if": { "properties": { "status": { "const": "available" } } }, "then": { "required": ["version"] }, "else": { "properties": { "version": false } } },
+            { "if": { "properties": { "status": { "enum": ["available", "not_available"] } } }, "then": { "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } } } }
+          ]
+        },
+        "procedures": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["check", "mitigation", "update", "verify"],
+          "properties": {
+            "check": { "$ref": "#/definitions/procedure" },
+            "mitigation": { "$ref": "#/definitions/procedure" },
+            "update": { "$ref": "#/definitions/procedure" },
+            "verify": { "$ref": "#/definitions/procedure" }
+          }
+        }
+      }
+    },
+    "procedure": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "sourceIds"],
+      "properties": {
+        "status": { "enum": ["available", "not_documented", "not_applicable", "unknown"] },
+        "sourceIds": { "$ref": "#/definitions/sourceIds" },
+        "text": { "$ref": "#/definitions/text" },
+        "command": { "type": "string", "minLength": 1, "maxLength": 250, "pattern": "^[^\\r\\n]+$" },
+        "template": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "revision"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+            "revision": { "type": "integer", "minimum": 1 }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "available" } } },
+          "then": {
+            "oneOf": [{ "required": ["text"] }, { "required": ["template"] }],
+            "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } }
+          },
+          "else": { "properties": { "text": false, "template": false, "command": false } }
+        },
+        { "if": { "properties": { "status": { "const": "not_documented" } } }, "then": { "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } } } }
+      ]
+    }
+  }
+}

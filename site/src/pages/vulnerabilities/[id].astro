@@ -1,0 +1,294 @@
+---
+import Page from '../../layouts/Page.astro';
+import '../../styles/article-v5.css';
+import ArticleText from '../../components/ArticleText.astro';
+import DistributionArticle from '../../components/DistributionArticle.astro';
+import { loadCatalog } from '../../lib/catalog.mjs';
+import { displayDate, exploitLabels, exploitStatus, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { classifyCategory } from '../../lib/taxonomy';
+import { advisoryPath, productPath, sitePath } from '../../lib/urls';
+
+export function getStaticPaths() {
+  const all = loadCatalog();
+  const listed = all.filter((entry) => entry.listed && entry.state !== 'withdrawn');
+  return all.map((item) => {
+    const cat = classifyCategory(item.product, item.title);
+    const related = listed
+      .filter((other) => other.id !== item.id)
+      .map((other) => ({
+        other,
+        sameProduct: other.product === item.product,
+        sameCategory: classifyCategory(other.product, other.title).id === cat.id,
+      }))
+      .filter((x) => x.sameProduct || x.sameCategory)
+      .sort((a, b) => Number(b.sameProduct) - Number(a.sameProduct) || Date.parse(b.other.updatedAt) - Date.parse(a.other.updatedAt))
+      .slice(0, 4)
+      .map(({ other }) => ({ id: other.id, title: other.title, product: other.product, cvss: other.cvss, updatedAt: other.updatedAt }));
+    return { params: { id: item.id.toLowerCase() }, props: { item, category: cat, related } };
+  });
+}
+
+const { item, category, related } = Astro.props;
+const path = advisoryPath(item.id);
+const ogImagePath = sitePath(`og/${item.id.toLowerCase()}.png`);
+const productHref = item.listed ? productPath(item.product) : sitePath('products/');
+const exploit = exploitStatus(item);
+const fix = fixStatus(item);
+const canonicalUrl = Astro.site ? new URL(path, Astro.site).href : null;
+const ogImageAbs = Astro.site ? new URL(ogImagePath, Astro.site).href : null;
+const jsonLd = canonicalUrl ? {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'TechArticle',
+      headline: `${item.id} ${item.title}`,
+      description: item.summary,
+      url: canonicalUrl,
+      ...(ogImageAbs ? { image: ogImageAbs } : {}),
+      inLanguage: 'ja',
+      ...(item.publishedAt ? { datePublished: item.publishedAt } : {}),
+      dateModified: item.updatedAt,
+      publisher: { '@type': 'Organization', name: siteName },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '一覧', item: new URL(sitePath(), Astro.site).href },
+        { '@type': 'ListItem', position: 2, name: item.product, item: new URL(productHref, Astro.site).href },
+        { '@type': 'ListItem', position: 3, name: item.id, item: canonicalUrl },
+      ],
+    },
+  ],
+} : null;
+const isV2 = item.schemaVersion === 2;
+const active = item.state !== 'withdrawn';
+const hasRoutes = isV2 && item.visible.length > 0;
+const hasScope = isV2 && ((item.state !== 'corrected' && item.scope) || item.visible.some(({ impact }) => impact.conditions));
+const toc = isV2 ? [
+  ...(active ? [['sec-details', '脆弱性の詳細'],
+    ...(hasScope ? [['sec-scope', '影響を受ける条件と対象外']] : []),
+    ['sec-versions', '影響バージョンと修正版'],
+    ...(hasRoutes ? [['sec-procedures', '確認とアップデート'], ['sec-mitigation', '暫定対策'], ['sec-verify', '対応後の確認']] : [])] : []),
+  ['sec-sources', '評価・出典・更新履歴'],
+  ...(related.length > 0 ? [['sec-related', '関連する脆弱性記事']] : []),
+] : [
+  ['impact', '影響バージョンと修正版'], ['check', '確認方法'], ['mitigation', '暫定対策'],
+  ['update', 'アップデート方法'], ['verify', '対応後の確認'], ['sources', '出典'],
+];
+const score = item.cvss == null ? '未評価' : item.cvss.toFixed(1);
+const share = new URL('https://x.com/intent/tweet');
+share.searchParams.set('text', `${item.id}：${item.title}（CVSS ${item.cvssVersion ?? ''}: ${score} / ${fixLabels[fix]}）`);
+if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
+let rawCatalog = '';
+if (isV2) {
+  const raw = structuredClone(item.rawArticle);
+  if (raw.state === 'corrected') {
+    const visibleIds = new Set(item.visible.map(({ id }) => id));
+    raw.summary = { text: raw.correction.reason, sourceIds: raw.correction.sourceIds };
+    raw.distributions = raw.distributions.filter(({ id }) => visibleIds.has(id));
+    if (raw.versionOverview) {
+      raw.versionOverview.distributionIds = raw.versionOverview.distributionIds.filter((id) => visibleIds.has(id));
+      if (!raw.versionOverview.distributionIds.length) delete raw.versionOverview;
+      else delete raw.versionOverview.note;
+    }
+    if (raw.platformGuides) raw.platformGuides = raw.platformGuides.filter(({ distributionIds }) => distributionIds.every((id) => visibleIds.has(id)));
+    delete raw.details;
+    delete raw.scope;
+    delete raw.mitigationGuide;
+    delete raw.verifyItems;
+  }
+  rawCatalog = JSON.stringify(raw, null, 2);
+}
+---
+<Page title={`${item.id} ${item.title}`} description={item.summary} path={path} noindex={item.noindex} jsonLd={jsonLd} ogType="article" ogImage={ogImagePath}>
+  <div class="article-v5">
+    <nav class="breadcrumb" aria-label="パンくず">
+      <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
+      <a href={productHref}>{item.product}</a>
+      <span aria-hidden="true">/</span><code class="mono">{item.id}</code>
+    </nav>
+
+    <div class="article-layout">
+      <article class="article-sheet">
+        <header class="article-header">
+          <div class="hero-meta">
+            <code class="hero-cve">{item.id}</code>
+            <span class:list={['label', { 'label-fix': fix === 'available' }]}>{fixLabels[fix]}</span>
+            <span>CVSS{item.cvssVersion && ` ${item.cvssVersion}`}: <strong class="hero-score">{score}</strong></span>
+            <span class="hero-sep" aria-hidden="true">·</span><span>悪用: {exploitLabels[exploit]}</span>
+            <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+          </div>
+          <h1>{item.title}</h1>
+          <p class="article-lead"><ArticleText text={item.summary} /></p>
+          {item.demo && <p class="notice">架空のアドバイザリです。実際の対策には利用できません。</p>}
+          {!item.demo && item.noindex && <p class="notice">公開前の記事候補です。</p>}
+        </header>
+
+        <details class="mobile-toc">
+          <summary>目次</summary>
+          <nav aria-label="この記事の目次">
+            <ul class="toc-list">{toc.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}</ul>
+          </nav>
+        </details>
+
+        <div class="prose">
+          {isV2 ? <DistributionArticle item={item} rawCatalog={rawCatalog} /> : <>
+          <section id="impact">
+            <h2>対象・評価</h2>
+            <p>{item.product} ／ {item.distribution}</p>
+            {item.versionRanges ? (
+              <div class="table-scroll"><table class="spec-table">
+                <caption>系列別の影響範囲と修正版</caption>
+                <thead><tr><th scope="col">影響範囲</th><th scope="col">修正版</th></tr></thead>
+                <tbody>{item.versionRanges.map((row) => <tr>
+                  <td class="mono tabular">{row.from} 以上 {row.until} {row.untilInclusive ? '以下' : '未満'}</td>
+                  <td class="mono tabular">{row.fixed ?? '公式告知に修正版の記載なし'}</td>
+                </tr>)}</tbody>
+              </table></div>
+            ) : <p>影響範囲 {item.affected ?? '未確認'} ／ 修正版 {item.fixed ?? '未確認'}</p>}
+          </section>
+          <section id="check"><h2>確認方法</h2><p>{item.guide.check}</p></section>
+          <section id="mitigation"><h2>暫定対策</h2><p>{item.mitigation ?? '暫定対策は未確認です。'}</p></section>
+          <section id="update">
+            <h2>アップデート方法</h2>
+            <p>{item.versionRanges ? item.guide.update : item.fixed
+              ? `${item.guide.update} 修正版は ${item.fixed} です。`
+              : 'この配布経路の修正版は未確認です。出典の最新情報をご確認ください。'}</p>
+          </section>
+          <section id="verify"><h2>対応後の確認</h2><p>{item.guide.verify}</p></section>
+          <section id="sources"><h2>出典</h2><ul>{item.sources.map((source) => <li><a href={source.url} target="_blank" rel="noopener noreferrer">{source.label}</a></li>)}</ul></section>
+        </>}
+          {isV2 && related.length > 0 && (
+            <section id="sec-related">
+              <h2>関連する脆弱性記事</h2>
+              <ul>
+                {related.map((rel) => (
+                  <li>
+                    <a href={advisoryPath(rel.id)}>
+                      <code class="mono">{rel.id}</code> {rel.title}
+                    </a>
+                    {' '}（{rel.product}{rel.cvss != null ? ` · CVSS ${rel.cvss.toFixed(1)}` : ''}）
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      </article>
+
+      <aside class="article-aside" aria-label="情報と目次">
+        <div class="aside-panel">
+          <section class="aside-section" aria-label="基本情報">
+            <dl class="meta-dl tabular">
+              <div class="meta-dl-row"><dt>CVE</dt><dd class="mono">{item.id}</dd></div>
+              <div class="meta-dl-row"><dt>分野</dt><dd><a href={`${sitePath()}?category=${encodeURIComponent(category.id)}`}>{category.label}</a></dd></div>
+              <div class="meta-dl-row"><dt>製品</dt><dd><a href={productHref}>{item.product}</a></dd></div>
+              <div class="meta-dl-row"><dt>CVSS</dt><dd class="mono">{score}{item.cvssVersion && ` (${item.cvssVersion})`}</dd></div>
+              <div class="meta-dl-row"><dt>悪用</dt><dd>{exploitLabels[exploit]}</dd></div>
+              <div class="meta-dl-row"><dt>対応</dt><dd class:list={[{ 'ver-fixed': fix === 'available' }]}>{fixLabels[fix]}</dd></div>
+              <div class="meta-dl-row"><dt>更新</dt><dd class="mono"><time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></dd></div>
+            </dl>
+          </section>
+          <nav class="aside-section desktop-toc" aria-label="この記事の目次">
+            <h2 class="aside-title">目次</h2>
+            <ul class="toc-list">{toc.map(([id, label], idx) => (
+              <li><a href={`#${id}`} class={idx === 0 ? 'is-active' : undefined} aria-current={idx === 0 ? 'location' : undefined}>{label}</a></li>
+            ))}</ul>
+          </nav>
+          <section class="aside-section" aria-label="記事の操作">
+            <div class="gh-actions">
+              <div class="gh-action-row">
+                <button id="copy-url" type="button" class="gh-btn gh-btn-primary">URLをコピー</button>
+                <a class="gh-btn" href={share.href} target="_blank" rel="noopener noreferrer">X で共有</a>
+              </div>
+              <button id="print-article" type="button" class="gh-btn">印刷 / PDF保存</button>
+              <button type="button" class="gh-btn" data-modal="report" data-cve={item.id}>誤りを報告</button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </div>
+  </div>
+</Page>
+
+<script>
+  const bar = document.querySelector<HTMLElement>('.article-v5 .os-tabs');
+  const tabs = [...(bar?.querySelectorAll<HTMLButtonElement>('[data-platform]') ?? [])];
+  const panels = [...document.querySelectorAll<HTMLElement>('.article-v5 [data-panel]')];
+  const storageKey = 'secnote_platform';
+
+  function activate(id: string | null, persist = false) {
+    const selected = tabs.find((tab) => tab.dataset.platform === id) ?? tabs[0];
+    if (!selected) return;
+    for (const tab of tabs) {
+      tab.setAttribute('aria-selected', String(tab === selected));
+      tab.tabIndex = tab === selected ? 0 : -1;
+    }
+    for (const panel of panels) panel.hidden = panel.dataset.panel !== selected.dataset.platform;
+    if (persist && selected.dataset.platform) {
+      try { localStorage.setItem(storageKey, selected.dataset.platform); } catch {}
+      const url = new URL(location.href);
+      url.searchParams.set('platform', selected.dataset.platform);
+      history.replaceState(null, '', url);
+    }
+  }
+
+  if (bar) {
+    let saved = null;
+    try { saved = localStorage.getItem(storageKey); } catch {}
+    activate(new URL(location.href).searchParams.get('platform') ?? saved);
+    bar.hidden = false;
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(tab.dataset.platform ?? null, true));
+      tab.addEventListener('keydown', (event) => {
+        if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+        event.preventDefault();
+        const offset = event.key === 'ArrowRight' ? 1 : -1;
+        const next = tabs[(index + offset + tabs.length) % tabs.length];
+        activate(next.dataset.platform ?? null, true);
+        next.focus();
+      });
+    });
+  }
+
+  const copiedTimers = new WeakMap<HTMLButtonElement, number>();
+  async function copy(text: string, button: HTMLButtonElement, label = 'コピー') {
+    if (!navigator.clipboard?.writeText) return;
+    clearTimeout(copiedTimers.get(button));
+    try {
+      await navigator.clipboard.writeText(text);
+      button.textContent = 'コピー済';
+    } catch {
+      button.textContent = 'コピーできませんでした';
+    }
+    copiedTimers.set(button, window.setTimeout(() => { button.textContent = label; }, 1400));
+  }
+  for (const button of document.querySelectorAll<HTMLButtonElement>('.article-v5 [data-copy-target]')) {
+    button.addEventListener('click', () => {
+      const text = document.getElementById(button.dataset.copyTarget ?? '')?.textContent;
+      if (text) void copy(text, button);
+    });
+  }
+  const copyUrl = document.querySelector<HTMLButtonElement>('#copy-url');
+  if (copyUrl) copyUrl.addEventListener('click', () => void copy(location.href, copyUrl, 'URLをコピー'));
+  document.querySelector('#print-article')?.addEventListener('click', () => window.print());
+
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.article-v5 .desktop-toc .toc-list a')];
+  if (links.length && 'IntersectionObserver' in window) {
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        for (const link of links) {
+          const active = link.hash === `#${entry.target.id}`;
+          link.classList.toggle('is-active', active);
+          if (active) link.setAttribute('aria-current', 'location');
+          else link.removeAttribute('aria-current');
+        }
+      }
+    }, { rootMargin: '-80px 0px -65% 0px' });
+    for (const link of links) {
+      const section = document.getElementById(link.hash.slice(1));
+      if (section) observer.observe(section);
+    }
+  }
+</script>

@@ -1,0 +1,67 @@
+name: 記事の誤り報告・続報の共有
+description: 公開済み記事の影響範囲・修正版・手順・出典などの誤りや続報を報告します（公開済みの脆弱性のみ）
+title: "[誤り報告] "
+labels: ["triage", "correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **重要：未公開の脆弱性（ゼロデイ情報）・攻撃コード（PoC/Exploit）・個人情報や機密情報は記載しないでください。**
+        この Issue は公開されます。第三者製品の未公開脆弱性は各ベンダーや調整機関（JVN/IPA 等）の非公開窓口へご連絡ください。
+  - type: input
+    id: cve
+    attributes:
+      label: 対象 CVE 番号
+      placeholder: "CVE-2026-12345"
+    validations:
+      required: true
+  - type: input
+    id: article_url
+    attributes:
+      label: 対象記事の URL
+      placeholder: "https://..."
+    validations:
+      required: false
+  - type: dropdown
+    id: section
+    attributes:
+      label: 問題がある箇所
+      options:
+        - 影響バージョン・修正版（バックポート含む）
+        - 影響条件・非該当条件
+        - 確認・更新コマンドまたは暫定対策
+        - CVSS・悪用状況（KEV 等）
+        - 出典リンク・表記誤り・その他
+    validations:
+      required: true
+  - type: textarea
+    id: reason
+    attributes:
+      label: 指摘内容・確認してほしい点
+      description: どの記述がどのように異なっているか、簡潔に記載してください。
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 根拠となる公式情報 URL
+      description: ベンダー公式アドバイザリ、OS セキュリティトラッカー、CVE/JVN/IPA 等の一次情報 URL を記載してください。
+      placeholder: "https://..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 修正案（任意）
+      description: 分からない場合は空欄のままで構いません。
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 投稿前の確認
+      options:
+        - label: この内容は公開済みの脆弱性情報のみを含み、未公開情報・攻撃コード・機密情報を含まないことを確認しました。
+          required: true
+        - label: 投稿内容が記事の改善・訂正および更新履歴の記録に無償で利用されることに同意します。
+          required: true

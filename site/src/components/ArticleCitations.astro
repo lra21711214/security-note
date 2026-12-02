@@ -1,0 +1,4 @@
+---
+const { sources, ids = [] } = Astro.props;
+---
+{ids.map((id: string) => <a class="cite" href={`#source-${id}`} aria-label={`出典 ${sources.findIndex((source) => source.id === id) + 1}`}>[{sources.findIndex((source) => source.id === id) + 1}]</a>)}

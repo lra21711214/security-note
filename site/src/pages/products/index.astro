@@ -1,0 +1,131 @@
+---
+import Page from '../../layouts/Page.astro';
+import { loadCatalog } from '../../lib/catalog.mjs';
+import { displayDate, exploitStatus, fixStatus, siteName } from '../../lib/presentation';
+import { productPath, productSlug, sitePath } from '../../lib/urls';
+
+const advisories = loadCatalog().filter((item) => item.listed);
+const preview = !advisories.some((item) => !item.noindex);
+
+type ProductSummary = {
+  name: string;
+  count: number;
+  hasKev: boolean;
+  hasUnfixed: boolean;
+  latestAt: string;
+  providers: Set<string>;
+};
+
+const map = new Map<string, ProductSummary>();
+for (const item of advisories) {
+  const key = productSlug(item.product);
+  const existing = map.get(key) ?? {
+    name: item.product,
+    count: 0,
+    hasKev: false,
+    hasUnfixed: false,
+    latestAt: item.updatedAt,
+    providers: new Set<string>(),
+  };
+  existing.count += 1;
+  if (exploitStatus(item) === 'confirmed') existing.hasKev = true;
+  const fix = fixStatus(item);
+  if (fix === 'unavailable' || fix === 'partial') existing.hasUnfixed = true;
+  if (Date.parse(item.updatedAt) > Date.parse(existing.latestAt)) existing.latestAt = item.updatedAt;
+  for (const route of item.visible ?? []) {
+    if (route.provider) existing.providers.add(route.provider);
+  }
+  map.set(key, existing);
+}
+
+const products = [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+const pagePath = sitePath('products/');
+const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
+const description = '掲載している対象製品の一覧から、製品ごとのCVEアドバイザリを探せます。';
+const jsonLd = canonicalUrl ? {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: `製品一覧 | ${siteName}`,
+      description,
+      url: canonicalUrl,
+      inLanguage: 'ja',
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: products.length,
+        itemListElement: products.slice(0, 100).map((prod, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: new URL(productPath(prod.name), Astro.site).href,
+          name: prod.name,
+        })),
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '一覧', item: new URL(sitePath(), Astro.site).href },
+        { '@type': 'ListItem', position: 2, name: '製品', item: canonicalUrl },
+      ],
+    },
+  ],
+} : null;
+---
+<Page title="製品一覧" description={description} path={pagePath} noindex={preview} activeNav="products" jsonLd={jsonLd}>
+  <div class="feed-card" data-product-dir>
+    <div class="feed-toolbar">
+      <div class="feed-toolbar-left">
+        <h1 class="tabular" data-product-count>{products.length}製品</h1>
+      </div>
+      <div class="feed-toolbar-right">
+        <input class="toolbar-search" type="search" data-product-search aria-label="製品名で絞り込み" placeholder="製品名で絞り込み" autocomplete="off" />
+      </div>
+    </div>
+
+    {products.length === 0 && <p class="feed-message">掲載中の製品はありません。</p>}
+    <p class="empty-feed" data-product-empty hidden>該当なし</p>
+
+    <ul class="product-list">
+      {products.map((prod) => (
+        <li class="product-row" data-product-row data-search={`${prod.name} ${[...prod.providers].join(' ')}`}>
+          <div>
+            <a class="product-name" href={productPath(prod.name)}>{prod.name}</a>
+            <div class="product-meta tabular">
+              最終更新 {displayDate(prod.latestAt)}
+              {prod.providers.size > 0 && ` · ${[...prod.providers].join(' / ')}`}
+            </div>
+          </div>
+          <div class="product-right tabular">
+            {prod.hasKev && <span class="label label-kev">KEVあり</span>}
+            {prod.hasUnfixed && <span class="label label-warn">未修正あり</span>}
+            <span class="product-stat">{prod.count}件</span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</Page>
+
+<script>
+  const dir = document.querySelector('[data-product-dir]');
+  const search = dir?.querySelector<HTMLInputElement>('[data-product-search]');
+  const rows = [...(dir?.querySelectorAll<HTMLElement>('[data-product-row]') ?? [])];
+  const count = dir?.querySelector<HTMLElement>('[data-product-count]');
+  const empty = dir?.querySelector<HTMLElement>('[data-product-empty]');
+
+  if (search && rows.length) {
+    search.addEventListener('input', () => {
+      const q = search.value.normalize('NFKC').trim().toLowerCase();
+      let visible = 0;
+      for (const row of rows) {
+        const hay = (row.dataset.search ?? '').normalize('NFKC').toLowerCase();
+        const ok = !q || hay.includes(q);
+        row.hidden = !ok;
+        if (ok) visible++;
+      }
+      if (count) count.textContent = visible === rows.length ? `${visible}製品` : `${visible} / ${rows.length}製品`;
+      if (empty) empty.hidden = visible > 0;
+    });
+  }
+</script>

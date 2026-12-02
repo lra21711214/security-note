@@ -1,0 +1,224 @@
+---
+import Page from '../../layouts/Page.astro';
+import { gaMeasurementId, issueBaseUrl, siteName } from '../../lib/presentation';
+import { sitePath } from '../../lib/urls';
+
+const issueBase = issueBaseUrl();
+const gaId = gaMeasurementId();
+const toc = [
+  ['sec-scope', '第1条（適用）'],
+  ['sec-disclaimer', '第2条（性質と免責事項）'],
+  ['sec-ai', '第3条（AI の利用）'],
+  ['sec-prohibited', '第4条（禁止事項）'],
+  ['sec-ip', '第5条（著作権と引用）'],
+  ['sec-sources', '第6条（一次情報の権利表記）'],
+  ['sec-issue', '第7条（報告窓口とプライバシー）'],
+  ['sec-law', '第8条（変更・準拠法）'],
+] as const;
+---
+<Page title="利用規約・免責事項" description={`${siteName}の利用規約、免責事項、AI利用について、引用ルール、外部一次情報の権利表記を掲載しています。`} path={sitePath('terms/')} activeNav="terms">
+  <nav class="breadcrumb" aria-label="パンくず">
+    <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span><span>利用規約・免責事項</span>
+  </nav>
+
+  <div class="article-layout">
+    <div class="article-sheet">
+      <header class="article-header">
+        <div class="doc-meta-row tabular">
+          <span class="label">利用規約・免責</span>
+          <span>最終改定: 2026-12-02</span>
+        </div>
+        <h1>利用規約・免責事項</h1>
+        <p class="article-lead">
+          {siteName}（以下「本サイト」）をご利用いただく際の条件、免責事項、引用のルール、および参照している外部一次情報の権利表記を定めています。
+        </p>
+      </header>
+
+      <details class="mobile-toc">
+        <summary>目次</summary>
+        <nav aria-label="このページの目次">
+          <ul class="toc-list">
+            {toc.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
+          </ul>
+        </nav>
+      </details>
+
+      <article class="prose doc-prose">
+        <section id="sec-scope">
+          <h2>第1条（適用）</h2>
+          <p>
+            本規約は、本サイトを閲覧・利用されるすべての方（以下「利用者」）と本サイト運営者（以下「運営者」）との間に適用されます。<a href={sitePath('about/')}>サイトについて</a>に記載する編集方針や注意書きも、本規約の一部とします。
+          </p>
+        </section>
+
+        <section id="sec-disclaimer">
+          <h2>第2条（本サイトの性質と免責事項）</h2>
+          <p>
+            本サイトは、公開済みの脆弱性（CVE 等）について一次情報をもとに影響確認や対処の参考情報を整理したものです。掲載する内容（影響範囲、修正版、CVSS 評価、悪用状況、コマンド、設定例、外部リンク先を含む）の正確性、完全性、最新性、特定環境での安全性を保証するものではありません。
+          </p>
+          <p>
+            アップデートや設定変更、暫定対策の適用は利用者自身の判断と責任で行ってください。実施前には必ず各製品・配布元の公式情報を確認し、必要に応じて検証環境で動作を確認してください。
+          </p>
+          <p>
+            本サイトの情報を利用したこと、または利用できなかったことにより生じた損害（システム障害、サービス停止、データ消失、セキュリティインシデント、第三者との紛争等）について、運営者に故意または重過失がある場合を除き、運営者は一切の責任を負いません。
+          </p>
+          <p>
+            記事内の「未確認」「報告未確認」「記載なし」といった表記は、参照した情報源で確認できなかったことを示すものであり、脆弱性の影響や実際の悪用が存在しないことを保証するものではありません。
+          </p>
+        </section>
+
+        <section id="sec-ai">
+          <h2>第3条（AI の利用について）</h2>
+          <p>
+            本サイトでは、公式アドバイザリの読解補助、日本語解説の下書き作成、および記述の整合確認の一部に生成 AI（大規模言語モデル）を利用しています。
+          </p>
+          <p>
+            対象バージョン・修正版・CVSS 評価などの事実項目はプログラムや運営者によって一次情報と照合していますが、誤訳や抜け漏れが生じる可能性があります。最終的な判断にあたっては、各記事に記載された出典リンク先の公式情報をご確認ください。
+          </p>
+        </section>
+
+        <section id="sec-prohibited">
+          <h2>第4条（禁止事項）</h2>
+          <p>本サイトの利用にあたり、以下の行為を禁止します。</p>
+          <ul>
+            <li>不正アクセス、攻撃、マルウェア作成など、違法または悪意ある目的で本サイトの情報を利用すること</li>
+            <li>案内している GitHub Issue 等の公開窓口へ、未公開の脆弱性（ゼロデイ）、攻撃コード（Exploit）、個人情報、または第三者の機密情報を投稿すること</li>
+            <li>配信基盤へ過度な負荷をかける自動アクセス、無断でのミラーサイト・自動転載サイトの構築など、運営を妨げる行為</li>
+            <li>運営者や参照先の機関（MITRE、NIST、CISA、IPA、JPCERT/CC、各ベンダー等）から公認・推奨を受けているかのように誤認させる行為</li>
+            <li>法令または公序良俗に反する行為</li>
+          </ul>
+        </section>
+
+        <section id="sec-ip">
+          <h2>第5条（著作権と引用）</h2>
+          <p>
+            本サイトの日本語解説文、画面構成、プログラムの著作権は運営者または正当な権利者に帰属します。記載されている製品名、会社名、サービス名等は各社の商標または登録商標です。
+          </p>
+          <p>
+            著作権法上の引用の範囲内であれば、「{siteName}」と該当記事の URL を明記したうえで、社内資料、運用チケット、技術記事、SNS 等へ自由に引用・共有いただけます。
+          </p>
+        </section>
+
+        <section id="sec-sources">
+          <h2>第6条（外部一次情報の出典・ライセンス表記）</h2>
+          <p>
+            各記事は、出典欄に記載した公式一次情報の事実関係をもとに日本語で整理・再構成しています。主な参照元の権利表記は以下のとおりです。
+          </p>
+          <div class="table-scroll">
+            <table class="doc-table">
+              <caption>主な外部一次情報の権利表記・ライセンス</caption>
+              <thead>
+                <tr>
+                  <th scope="col">情報源</th>
+                  <th scope="col">権利表記・ライセンス</th>
+                  <th scope="col">本サイトでの利用</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-key">CVE®（CVE List V5）</td>
+                  <td>CVE® は The MITRE Corporation の登録商標です（Copyright © 1999-2026, The MITRE Corporation / <a href="https://www.cve.org/Legal/TermsOfUse" target="_blank" rel="noopener noreferrer">Terms of Use</a>）。</td>
+                  <td>CVE 識別、状態、CVSS、参照 URL の参照</td>
+                </tr>
+                <tr>
+                  <td class="col-key">CISA KEV</td>
+                  <td>Public Domain / CC0 1.0（U.S. CISA）</td>
+                  <td>悪用確認済みステータス・追加日の参照</td>
+                </tr>
+                <tr>
+                  <td class="col-key">NIST NVD</td>
+                  <td>Public Domain（米国連邦政府著作物）。本サイトは NIST / NVD の公認・推奨を受けたものではありません。</td>
+                  <td>CVSS・参照情報の補完</td>
+                </tr>
+                <tr>
+                  <td class="col-key">GitHub Advisory DB / Red Hat CSAF</td>
+                  <td><a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC-BY-4.0</a></td>
+                  <td>影響版・修正版・回避策をもとに日本語要約・再構成</td>
+                </tr>
+                <tr>
+                  <td class="col-key">OSV.dev / Ubuntu / Debian / Alpine</td>
+                  <td>各プロジェクト・ディストリビューションの公開条件に準拠</td>
+                  <td>OS パッケージ修正版・告知 URL の参照</td>
+                </tr>
+                <tr>
+                  <td class="col-key">IPA / JPCERT/CC / JVN</td>
+                  <td>独立行政法人情報処理推進機構（IPA）、一般社団法人 JPCERT/CC、JVN の各利用条件に準拠</td>
+                  <td>国内注意喚起の検知および出典リンク参照</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="sec-issue">
+          <h2>第7条（報告窓口とプライバシー）</h2>
+          <p>
+            誤り報告や掲載リクエストは GitHub Issue 等の公開窓口で受け付けています。お寄せいただいた情報（根拠 URL や指摘内容）は、記事の訂正や履歴記録のため無償で利用できるものとします。なお、すべての投稿への個別返信や掲載を保証するものではありません。
+          </p>
+          {gaId ? (
+            <p>
+              本サイトでは、アクセス状況の把握および品質改善のため Google LLC が提供するアクセス解析ツール「Google アナリティクス（GA4）」を利用しています。Google アナリティクスはトラフィックデータの収集のために Cookie を使用しますが、データは匿名で収集されており、個人を特定するものではありません。この機能はブラウザの設定で Cookie を無効にするか、<a href="https://tools.google.com/dlpage/gaoptout?hl=ja" target="_blank" rel="noopener noreferrer">Google アナリティクス オプトアウト アドオン</a>を利用することで収集を拒否できます。データの収集・処理の仕組みについては <a href="https://policies.google.com/technologies/partner-sites?hl=ja" target="_blank" rel="noopener noreferrer">Google のサービスを使用するサイトやアプリから収集した情報の Google による使用</a> をご確認ください。また、ライト／ダーク配色の切替設定はブラウザの <code class="mono">localStorage</code> に保存します。配信基盤（GitHub Pages 等）および外部リンク先での通信ログの扱いは、各事業者のプライバシーポリシーに従います。
+            </p>
+          ) : (
+            <p>
+              本サイトは静的なウェブサイトとして配信しており、現時点では個人を特定する情報の収集や、広告・行動追跡用の Cookie は使用していません。ライト／ダーク配色の切替設定のみブラウザの <code class="mono">localStorage</code> に保存します。配信基盤（GitHub Pages 等）および外部リンク先での通信ログの扱いは、各事業者のプライバシーポリシーに従います。
+            </p>
+          )}
+        </section>
+
+        <section id="sec-law">
+          <h2>第8条（内容の変更・規約改定・準拠法）</h2>
+          <p>
+            運営者は、事前の予告なく本サイトの内容、URL、記事の公開状態を変更・停止・終了できるものとし、必要に応じて本ページ上での公表をもって本規約を改定できるものとします。
+          </p>
+          <p>
+            本規約は日本法に準拠して解釈・適用されます。
+          </p>
+          <div class="doc-foot-meta tabular">
+            <span>制定・最終改定日: 2026-12-02</span>
+            <span>運営: {siteName} 運営者</span>
+            {issueBase && (
+              <span>連絡窓口: <a href={issueBase} target="_blank" rel="noopener noreferrer">GitHub Issue</a></span>
+            )}
+          </div>
+        </section>
+      </article>
+    </div>
+
+    <aside class="article-aside" aria-label="目次と関連操作">
+      <nav class="aside-card desktop-toc" aria-label="このページの目次">
+        <h2 class="aside-title">目次</h2>
+        <ul class="toc-list">
+          {toc.map(([id, label], idx) => (
+            <li><a href={`#${id}`} class={idx === 0 ? 'is-active' : undefined}>{label}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <div class="aside-card">
+        <h2 class="aside-title">関連リンク・窓口</h2>
+        <div class="gh-actions">
+          <a class="gh-btn" href={sitePath('about/')}>サイトについて・編集方針</a>
+          <button type="button" class="gh-btn" data-modal="report">報告・提案を開く</button>
+          <button type="button" class="gh-btn" data-modal="guide">見方・用語を見る</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</Page>
+
+<script>
+  const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('.desktop-toc .toc-list a[href^="#"]')];
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    const sections = tocLinks.map((a) => document.querySelector(a.getAttribute('href')!)).filter(Boolean) as Element[];
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = `#${entry.target.id}`;
+          for (const link of tocLinks) link.classList.toggle('is-active', link.getAttribute('href') === id);
+        }
+      }
+    }, { rootMargin: '-80px 0px -70% 0px', threshold: 0 });
+    for (const sec of sections) observer.observe(sec);
+  }
+</script>

@@ -1,0 +1,109 @@
+---
+import Page from '../layouts/Page.astro';
+import { loadCatalog } from '../lib/catalog.mjs';
+import { displayDate, exploitStatus, fixedSummary, fixLabels, fixStatus } from '../lib/presentation';
+import { advisoryPath, productPath, sitePath } from '../lib/urls';
+
+const recent = loadCatalog()
+  .filter((item) => item.listed && item.state !== 'withdrawn')
+  .slice(0, 4)
+  .map((item) => ({
+    item,
+    exploit: exploitStatus(item),
+    fix: fixStatus(item),
+    fixedText: fixedSummary(item),
+  }));
+---
+<Page title="ページが見つかりません" description="指定したページが見つかりませんでした。CVE番号・製品名でサイト内を検索するか、一覧からご確認ください。" noindex>
+  <div class="notfound-wrap">
+    <section class="feed-card notfound-hero" aria-labelledby="notfound-title">
+      <div class="notfound-top">
+        <svg class="notfound-icon" width="72" height="72" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+          <rect x="10" y="8" width="42" height="52" rx="7" fill="var(--accent-soft)" stroke="var(--accent)" stroke-width="2.4" />
+          <path d="M20 22h22M20 31h16M20 40h10" stroke="var(--accent)" stroke-width="2.4" stroke-linecap="round" opacity="0.7" />
+          <circle cx="48" cy="46" r="13" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.6" />
+          <path d="M57.5 55.5l6.5 6.5" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" />
+          <path d="M44.5 43.2c0-1.9 1.6-3.2 3.5-3.2 2 0 3.4 1.2 3.4 2.9 0 1.3-.7 2.1-2 2.9-.9.6-1.3 1.1-1.3 2v.4" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="48.1" cy="52" r="1.3" fill="var(--accent)" />
+        </svg>
+        <div class="notfound-copy">
+          <span class="notfound-pill mono">HTTP 404 · NOT FOUND</span>
+          <h1 id="notfound-title">お探しのページが見つかりませんでした</h1>
+          <p class="notfound-lead">URL が変更されたか、対象のページがまだ掲載されていない可能性があります。</p>
+          <code class="notfound-path mono" data-notfound-path hidden></code>
+        </div>
+      </div>
+
+      <form class="notfound-search" action={sitePath()} role="search">
+        <input
+          type="search"
+          name="q"
+          aria-label="CVE番号・製品名でサイト内を検索"
+          placeholder="CVE番号・製品名でサイト内を検索（例：PHP、OpenSSH、CVE-2026-40217）"
+          autocomplete="off"
+        />
+        <button type="submit" class="notfound-submit">サイト内を検索</button>
+      </form>
+    </section>
+
+    <nav class="notfound-quick" aria-label="主要ページへの導線">
+      <a class="notfound-quick-card" href={sitePath()}>
+        <strong>脆弱性一覧へ戻る →</strong>
+        <span>最新の掲載記事を製品・分野・CVSS で絞り込み</span>
+      </a>
+      <a class="notfound-quick-card" href={sitePath('kev/')}>
+        <strong>悪用確認済み（KEV）→</strong>
+        <span>CISA KEV 掲載済みの優先対応すべき脆弱性一覧</span>
+      </a>
+      <a class="notfound-quick-card" href={sitePath('products/')}>
+        <strong>製品一覧から探す →</strong>
+        <span>製品ごとの専用ページから脆弱性を確認</span>
+      </a>
+    </nav>
+
+    {recent.length > 0 && (
+      <section class="feed-card notfound-recent" aria-labelledby="notfound-recent-title">
+        <div class="feed-toolbar">
+          <div class="feed-toolbar-left">
+            <h2 id="notfound-recent-title" class="notfound-section-title">最近の掲載記事</h2>
+          </div>
+          <div class="feed-toolbar-right">
+            <a class="feed-criteria-link" href={sitePath()}>すべて見る →</a>
+          </div>
+        </div>
+        <ul class="advisory-feed">
+          {recent.map(({ item, exploit, fix, fixedText }) => (
+            <li class="feed-item">
+              <div>
+                <div class="feed-title-row">
+                  <a class="feed-title" href={advisoryPath(item.id)}>{item.title}</a>
+                </div>
+                <div class="feed-meta tabular">
+                  <code class="feed-cve">{item.id}</code>
+                  <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
+                  {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
+                  <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+                </div>
+              </div>
+              <div class="feed-right">
+                <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+                  {item.cvss?.toFixed(1) ?? '—'}
+                </span>
+                {exploit === 'confirmed' && <span class="label label-kev">KEV</span>}
+                {(fix === 'unavailable' || fix === 'partial') && <span class="label label-warn">{fixLabels[fix]}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </div>
+</Page>
+
+<script>
+  const pathEl = document.querySelector<HTMLElement>('[data-notfound-path]');
+  if (pathEl && location.pathname && !location.pathname.endsWith('/404.html')) {
+    pathEl.textContent = location.pathname;
+    pathEl.hidden = false;
+  }
+</script>

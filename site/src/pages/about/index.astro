@@ -1,0 +1,271 @@
+---
+import Page from '../../layouts/Page.astro';
+import { issueBaseUrl, siteName } from '../../lib/presentation';
+import { sitePath } from '../../lib/urls';
+
+const issueBase = issueBaseUrl();
+const toc = [
+  ['sec-policy', '1. 編集の方針'],
+  ['sec-criteria', '2. 掲載基準'],
+  ['sec-pipeline', '3. 情報の確認と AI の利用'],
+  ['sec-labels', '4. ラベルの見方'],
+  ['sec-feedback', '5. 誤りの報告・掲載リクエスト'],
+  ['sec-disclaimer', '6. 免責と利用規約'],
+] as const;
+---
+<Page title="サイトについて" description={`${siteName}の編集方針、掲載基準、一次情報の確認方法、ラベルの見方、訂正窓口について案内しています。`} path={sitePath('about/')} activeNav="about">
+  <nav class="breadcrumb" aria-label="パンくず">
+    <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span><span>サイトについて</span>
+  </nav>
+
+  <div class="article-layout">
+    <div class="article-sheet">
+      <header class="article-header">
+        <div class="doc-meta-row tabular">
+          <span class="label">運営・編集方針</span>
+          <span>最終更新: 2026-12-02</span>
+        </div>
+        <h1>サイトについて</h1>
+        <p class="article-lead">
+          {siteName}は、公開された脆弱性（CVE）について「自分の環境に影響があるか」「どの版へ上げればよいか」「すぐ更新できない場合の回避策はあるか」を日本語で落ち着いて確認するための情報サイトです。
+        </p>
+      </header>
+
+      <details class="mobile-toc">
+        <summary>目次</summary>
+        <nav aria-label="このページの目次">
+          <ul class="toc-list">
+            {toc.map(([id, label]) => <li><a href={`#${id}`}>{label}</a></li>)}
+          </ul>
+        </nav>
+      </details>
+
+      <article class="prose doc-prose">
+        <section id="sec-policy">
+          <h2>1. 編集の方針</h2>
+          <p>
+            掲載する内容は、ベンダーの公式アドバイザリ、OS 配布元（Ubuntu / Debian / Alpine / Red Hat 等）、IPA、JPCERT/CC、JVN、CISA KEV、CVE Program の公式レコードといった一次情報をもとに整理しています。個人ブログやニュースのまとめ記事は根拠にしていません。
+          </p>
+          <p>
+            公式情報から確認できない修正版や暫定対策は推測で補わず、「未確認」「記載なし」とそのまま表記します。悪用状況についても、参照先で報告が見つからないだけで「悪用されていない」とは断定せず、「報告未確認」としています。
+          </p>
+          <p>
+            Ubuntu や Debian、Alpine、RHEL 系のパッケージは、上流の古いバージョン番号のまま修正だけをバックポートする運用が一般的です。上流のバージョン番号だけで誤判定しないよう、記事内では配布元ごとにタブと表を分けて修正版を示しています。
+          </p>
+          <p>
+            攻撃を再現するコード（PoC や Exploit）や悪用手順は掲載しません。
+          </p>
+        </section>
+
+        <section id="sec-criteria">
+          <h2>2. 掲載基準</h2>
+          <p>
+            公開された CVE をすべて並べるのではなく、実務で対応の優先度が高く、一次情報で裏付けが取れたものを 1 CVE につき 1 記事で掲載しています。次の 4 つの枠のいずれかに当てはまる案件が対象です。
+          </p>
+          <div class="table-scroll">
+            <table class="doc-table">
+              <caption>掲載対象の 4 枠基準</caption>
+              <thead>
+                <tr>
+                  <th scope="col">枠</th>
+                  <th scope="col">主な情報源</th>
+                  <th scope="col">対象とする条件</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-key">実悪用・国内注意喚起</td>
+                  <td>CISA KEV / IPA / JPCERT/CC</td>
+                  <td>実際の悪用が確認された案件や国内の緊急注意喚起（製品や CVSS スコアを問わず最優先）</td>
+                </tr>
+                <tr>
+                  <td class="col-key">国内影響（JVN）</td>
+                  <td>JVN（JVN# / JVNVU#）</td>
+                  <td>JVN に掲載された CVSS 7.0 以上の案件（国産ルータや業務ソフトを含む）</td>
+                </tr>
+                <tr>
+                  <td class="col-key">主要対象製品</td>
+                  <td>CVE 公式レコード / ベンダー公式告知</td>
+                  <td>サーバー・ネットワーク機器・OSS・Linux Kernel・国内普及製品などの CVSS 7.0 以上。Windows / Office・Android・macOS / iOS・主要ブラウザは月例件数が多いため、実悪用・注意喚起または CVSS 9.0 以上のネットワーク経由案件に絞ります</td>
+                </tr>
+                <tr>
+                  <td class="col-key">リスト外の高リスク</td>
+                  <td>CVE 公式レコード / FIRST EPSS</td>
+                  <td>上記以外の製品でも CVSS 9.0 以上かつ EPSS 10% 以上に達した案件</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <details class="doc-details">
+            <summary>主要対象製品枠に含まれるジャンルの例を見る</summary>
+            <dl>
+              <dt>OS・仮想化</dt>
+              <dd>Ubuntu、Debian、RHEL、AlmaLinux、Rocky Linux、Linux Kernel、Windows、macOS / iOS、Android、VMware</dd>
+              <dt>Web・基盤 OSS</dt>
+              <dd>NGINX、Apache HTTP Server / Tomcat、OpenSSL、OpenSSH、curl、sudo、BIND、Samba、HAProxy、Envoy、Postfix / Dovecot / Squid、Shibboleth</dd>
+              <dt>言語・フレームワーク</dt>
+              <dd>PHP、Node.js、Python、Java（OpenJDK / Oracle）、Go、Ruby / Rails、.NET、Laravel / Symfony、Next.js / React / Vue / Nuxt / Vite、Spring、Struts / Log4j</dd>
+              <dt>データベース・検索</dt>
+              <dd>PostgreSQL、MySQL / MariaDB、Redis / Valkey、MongoDB、Elasticsearch / OpenSearch</dd>
+              <dt>コンテナ・CI・CMS</dt>
+              <dd>Kubernetes、Docker / containerd / runc、GitLab、Jenkins、Atlassian 製品、Grafana、Zabbix、Redmine、WordPress Core、Drupal、Movable Type、EC-CUBE、baserCMS、サイボウズ製品</dd>
+              <dt>ネットワーク・国内機器</dt>
+              <dd>Cisco、Fortinet、Palo Alto、Ivanti、Citrix、SonicWall、Check Point、F5、Juniper、YAMAHA、Allied Telesis、NEC、BUFFALO / ELECOM / I-O DATA、Synology / QNAP</dd>
+              <dt>国内業務・クライアント</dt>
+              <dd>Trend Micro、SKYSEA、LANSCOPE、Digital Arts、ALSI、Soliton、富士通 / 日立 / NEC ミドルウェア、主要ブラウザ・Office・Adobe・Zoom、国内主要複合機</dd>
+            </dl>
+          </details>
+
+          <h3>掲載しない・保留にするケース</h3>
+          <ul>
+            <li>CVSS 基本値が 7.0 未満（Medium / Low）の案件は原則対象外です。ただし CISA KEV 掲載や国内の緊急注意喚起に該当するものは除きます。</li>
+            <li>Windows / Office・Android・macOS / iOS・主要ブラウザの通常パッチ（CVSS 9.0 未満やローカル限定のもの）は件数が膨大なため個別記事化しません。実悪用や国内注意喚起が出た案件、またはネットワーク経由で突かれる CVSS 9.0 以上の案件を取り上げます。</li>
+            <li>同一製品で同日に多数の CVE がまとめて公表された場合（Linux Kernel の一括採番や四半期まとめパッチ等）は、悪用状況・ネットワーク到達性・CVSS・EPSS の優先度上位（最大 5 件）に絞って掲載します。</li>
+            <li>WordPress プラグイン等の個別拡張機能は件数が膨大なため原則対象外とし、実悪用・JVN 掲載・高 EPSS または国内利用の多い主要プラグインのみ扱います。</li>
+            <li>公式アドバイザリや CVE 公式レコードが確認できない情報、未公開の脆弱性（ゼロデイ）は掲載しません。</li>
+            <li>CVE 番号が未採番の告知は重複を避けるため内部で保留し、採番後に該当記事へ統合します。公式に却下・撤回（Rejected）された CVE は、誤って手順を実行しないよう対処欄を非表示にし、撤回理由のみ残します。</li>
+            <li>複数の一次情報で影響範囲や修正版が食い違っている場合は、確認が取れるまで公開を保留します。</li>
+          </ul>
+
+          <h3>CVSS の採用と公開後の評価変更</h3>
+          <p>
+            CVSS 3.x / 4.0 のスコアは、対象製品や配布元に適用されるベンダー・CNA の評価を優先し、ない場合は NVD の評価で補います。公開後にスコアが 7.0 未満へ引き下げられた場合は一覧から外し、記事の URL 自体は変更履歴の確認用として残します。
+          </p>
+        </section>
+
+        <section id="sec-pipeline">
+          <h2>3. 情報の確認と AI の利用</h2>
+          <p>
+            一次情報の収集と続報確認は原則として 1 日複数回（数時間おき）行っています。記事の更新日は、修正版の追加や影響範囲の訂正など、対応判断に関わる変化があったときだけ更新します。
+          </p>
+          <p>
+            バージョン番号やコマンドなどの事実データと、日本語での解説文の作成は役割を分けて処理しています。
+          </p>
+          <div class="table-scroll">
+            <table class="doc-table">
+              <caption>事実データと解説作成の役割分担</caption>
+              <thead>
+                <tr>
+                  <th scope="col">担当</th>
+                  <th scope="col">扱う内容</th>
+                  <th scope="col">確認の方法</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-key">プログラム処理</td>
+                  <td>CVE 番号、対象・修正バージョン、OS バックポート版、CVSS スコア・ベクトル、KEV 悪用状況、確認・更新コマンド、出典 URL</td>
+                  <td>公式ドメイン一覧に登録された API や告知から直接取得し、形式や参照先の整合を自動検査</td>
+                </tr>
+                <tr>
+                  <td class="col-key">生成 AI の補助</td>
+                  <td>タイトル、要約、技術的な概要、発生条件、暫定対策の日本語整理</td>
+                  <td>一次情報の原文だけを入力して下書きを作り、別の検証工程で根拠からの逸脱や矛盾がないか検査（不合格時は公開せず保留）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="sec-labels">
+          <h2>4. ラベルの見方</h2>
+          <div class="table-scroll">
+            <table class="doc-table">
+              <caption>一覧・記事で使う主なラベルの意味</caption>
+              <thead>
+                <tr>
+                  <th scope="col">ラベル</th>
+                  <th scope="col">意味</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="col-key"><span class="label label-fix">修正版公開済み</span></td>
+                  <td>対象の配布元から修正版やパッチが公開されている状態です（ご自身の環境へ適用済みという意味ではありません）。</td>
+                </tr>
+                <tr>
+                  <td class="col-key"><span class="label label-warn">一部修正版あり</span></td>
+                  <td>一部の配布経路や系列では修正版が出ていますが、未修正・未確認の経路が残っている状態です。</td>
+                </tr>
+                <tr>
+                  <td class="col-key"><span class="label label-warn">未修正</span></td>
+                  <td>公式情報において、現時点で修正版がまだ提供されていないことを確認した状態です。</td>
+                </tr>
+                <tr>
+                  <td class="col-key"><span class="label">修正版未確認</span></td>
+                  <td>参照した一次情報から修正版の有無や版番号を確定できていない状態です。</td>
+                </tr>
+                <tr>
+                  <td class="col-key"><span class="label label-kev">KEV</span> / 悪用確認あり</td>
+                  <td>CISA KEV などの一次情報で、実際の悪用が確認されている状態です。</td>
+                </tr>
+                <tr>
+                  <td class="col-key">報告未確認 / 未確認</td>
+                  <td>参照先では悪用報告を確認できていない状態です。悪用が存在しないことの保証ではありません。</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="sec-feedback">
+          <h2>5. 誤りの報告・掲載リクエスト</h2>
+          <p>
+            修正版の続報、バージョン表記の誤り、未掲載の公開済み CVE の掲載希望などは、GitHub Issue の専用フォームからお知らせください。対象 CVE や根拠となる公式 URL が分かれば、修正案までは書かなくても構いません。内容を確認し、反映したものは更新履歴に残します。
+          </p>
+          <div class="doc-warn-box">
+            <strong>未公開の脆弱性（ゼロデイ）は投稿しないでください。</strong>GitHub Issue は公開されます。未公開の脆弱性情報や攻撃コード、機密情報は書かず、各ベンダーまたは <a href="https://www.ipa.go.jp/security/vuln/report/" target="_blank" rel="noopener noreferrer">IPA / JVN 脆弱性届出窓口</a> などの非公開窓口へご連絡ください。
+          </div>
+        </section>
+
+        <section id="sec-disclaimer">
+          <h2>6. 免責と利用規約</h2>
+          <p>
+            本サイトの情報は対応判断の参考として提供しているものであり、特定環境での動作や安全性を保証するものではありません。パッチ適用や設定変更の際は、必ず各製品・配布元の公式一次情報をご確認ください。
+          </p>
+          <p>
+            詳しい免責事項、引用条件、および MITRE・CISA・NVD・GitHub・Red Hat・IPA・JPCERT/CC・JVN 等の出典・ライセンス表記は <a href={sitePath('terms/')}>利用規約・免責事項</a> にまとめています。
+          </p>
+        </section>
+      </article>
+    </div>
+
+    <aside class="article-aside" aria-label="目次と関連操作">
+      <nav class="aside-card desktop-toc" aria-label="このページの目次">
+        <h2 class="aside-title">目次</h2>
+        <ul class="toc-list">
+          {toc.map(([id, label], idx) => (
+            <li><a href={`#${id}`} class={idx === 0 ? 'is-active' : undefined}>{label}</a></li>
+          ))}
+        </ul>
+      </nav>
+
+      <div class="aside-card">
+        <h2 class="aside-title">関連リンク・窓口</h2>
+        <div class="gh-actions">
+          <button type="button" class="gh-btn gh-btn-primary" data-modal="report">報告・提案を開く</button>
+          <a class="gh-btn" href={sitePath('terms/')}>利用規約・免責事項</a>
+          <button type="button" class="gh-btn" data-modal="guide">見方・用語を見る</button>
+          {issueBase && <a class="gh-btn" href={issueBase} target="_blank" rel="noopener noreferrer">GitHub Issue 一覧</a>}
+        </div>
+      </div>
+    </aside>
+  </div>
+</Page>
+
+<script>
+  const tocLinks = [...document.querySelectorAll<HTMLAnchorElement>('.desktop-toc .toc-list a[href^="#"]')];
+  if (tocLinks.length && 'IntersectionObserver' in window) {
+    const sections = tocLinks.map((a) => document.querySelector(a.getAttribute('href')!)).filter(Boolean) as Element[];
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = `#${entry.target.id}`;
+          for (const link of tocLinks) link.classList.toggle('is-active', link.getAttribute('href') === id);
+        }
+      }
+    }, { rootMargin: '-80px 0px -70% 0px', threshold: 0 });
+    for (const sec of sections) observer.observe(sec);
+  }
+</script>

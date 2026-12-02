@@ -1,0 +1,5 @@
+---
+const { text = '' } = Astro.props;
+const fragments = text.split(/(`[^`\n]+`)/u);
+---
+{fragments.map((part: string, index: number) => index % 2 ? <code>{part.slice(1, -1)}</code> : part)}

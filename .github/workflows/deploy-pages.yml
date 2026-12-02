@@ -1,0 +1,96 @@
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-deployment
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.DEPLOY_PAUSED != 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    env:
+      ASTRO_TELEMETRY_DISABLED: '1'
+      PAGES_PUBLISH: '1'
+      SITE_NOINDEX: ${{ vars.SITE_ALLOW_INDEX == 'true' && '0' || '1' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: site/.node-version
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Build and verify static files
+        working-directory: site
+        env:
+          SITE_ORIGIN: ${{ steps.pages.outputs.origin }}
+          SITE_BASE: ${{ steps.pages.outputs.base_path || '/' }}
+          SITE_ISSUE_BASE: ${{ vars.SITE_ISSUE_BASE || '' }}
+          SITE_GA_ID: ${{ vars.SITE_GA_ID || '' }}
+          SITE_GOOGLE_VERIFICATION: ${{ vars.SITE_GOOGLE_VERIFICATION || '' }}
+          SITE_BETA: ${{ vars.SITE_BETA || '' }}
+        run: |
+          npm ci
+          npm run build
+          npm run verify:dist
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site/dist
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+      - name: Check latest main before deployment
+        id: revision
+        run: |
+          if [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::This revision was superseded by a newer main commit."
+          fi
+      - name: Deploy verified artifact
+        id: deployment
+        if: steps.revision.outputs.current == 'true'
+        uses: actions/deploy-pages@v4
+      - name: Confirm published revision
+        if: steps.revision.outputs.current == 'true'
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error --max-time 10 "${PAGE_URL%/}/build-info.json?commit=${GITHUB_SHA}&attempt=${attempt}" |
+               jq -e --arg sha "$GITHUB_SHA" '.commit == $sha' >/dev/null; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 6 ]; then
+              sleep 10
+            fi
+          done
+          echo "::error::Published build-info.json did not confirm $GITHUB_SHA."
+          exit 1

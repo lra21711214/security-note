@@ -1,0 +1,11 @@
+---
+const { id, label, content, copy = true } = Astro.props;
+const lines = content.split('\n');
+---
+<div class="code-card">
+  <div class="code-card-head">
+    <span>{label}</span>
+    {copy && <button class="copy-btn" type="button" data-copy-target={id}>コピー</button>}
+  </div>
+  <pre tabindex="0" aria-label={label}><code id={id}>{lines.map((line: string, index: number) => <>{index > 0 ? '\n' : ''}{/^\s*#/.test(line) ? <span class="code-comment">{line}</span> : line}</>)}</code></pre>
+</div>

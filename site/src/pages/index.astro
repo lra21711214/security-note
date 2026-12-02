@@ -1,0 +1,250 @@
+---
+import Page from '../layouts/Page.astro';
+import { loadCatalog } from '../lib/catalog.mjs';
+import { displayDate, exploitLabels, exploitStatus, fixedSummary, fixLabels, fixStatus, shortDate, siteName } from '../lib/presentation';
+import { CATEGORY_LABELS, CATEGORY_ORDER, classifyCategory, searchAliasesFor } from '../lib/taxonomy';
+import { advisoryPath, sitePath } from '../lib/urls';
+
+const advisories = loadCatalog().filter((item) => item.listed);
+const preview = !advisories.some((item) => !item.noindex);
+const rows = advisories.map((item) => {
+  const historyTimes = Array.isArray(item.history)
+    ? item.history.map((entry) => entry.at).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))
+    : [];
+  const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
+  const category = classifyCategory(item.product, item.title);
+  const aliases = searchAliasesFor(item.product, item.title, item.visible);
+  return {
+    item,
+    addedAt,
+    category,
+    aliases,
+    exploit: exploitStatus(item),
+    fix: fixStatus(item),
+    fixedText: fixedSummary(item),
+  };
+});
+
+const categoryCounts = new Map<string, number>();
+for (const { category } of rows) {
+  categoryCounts.set(category.id, (categoryCounts.get(category.id) ?? 0) + 1);
+}
+const activeCategories = CATEGORY_ORDER
+  .map((id) => ({ id, label: CATEGORY_LABELS[id], count: categoryCounts.get(id) ?? 0 }))
+  .filter((c) => c.count > 0);
+
+const productCounts = new Map<string, number>();
+for (const { item } of rows) {
+  productCounts.set(item.product, (productCounts.get(item.product) ?? 0) + 1);
+}
+const allProducts = [...productCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
+const topProducts = allProducts.slice(0, 5);
+
+// 続報・訂正（履歴2件以上または訂正状態）を優先抽出。なければ最新の更新を5件表示
+const followUpUpdates = advisories
+  .filter((item) => item.state === 'corrected' || (Array.isArray(item.history) && item.history.length >= 2))
+  .map((item) => {
+    const latest = [...item.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
+    return { id: item.id, at: latest.at, note: latest.reason };
+  })
+  .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+  .slice(0, 5);
+
+const hasFollowUps = followUpUpdates.length > 0;
+const recentUpdates = hasFollowUps
+  ? followUpUpdates
+  : advisories
+      .map((item) => ({ id: item.id, at: item.updatedAt, note: item.title }))
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      .slice(0, 5);
+const homeDescription = '脆弱性の影響範囲、修正版、確認・対策手順を日本語で確認できます。';
+const homeUrl = Astro.site ? new URL(sitePath(), Astro.site).href : null;
+const jsonLd = homeUrl ? {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      name: siteName,
+      url: homeUrl,
+      inLanguage: 'ja',
+      description: homeDescription,
+      potentialAction: {
+        '@type': 'SearchAction',
+        target: `${homeUrl}?q={search_term_string}`,
+        'query-input': 'required name=search_term_string',
+      },
+    },
+    {
+      '@type': 'Organization',
+      name: siteName,
+      url: homeUrl,
+    },
+  ],
+} : null;
+---
+<Page title="脆弱性一覧" description={homeDescription} path={sitePath()} noindex={preview} activeNav="index" jsonLd={jsonLd}>
+  <div class="index-layout" data-catalog>
+    <aside class="facet-rail" aria-label="絞り込み">
+      <div class="rail-card rail-filters">
+        <details class="facet-details" id="products" open>
+          <summary>絞り込み</summary>
+
+          {activeCategories.length > 0 && (
+            <fieldset class="facet-group">
+              <legend>分野</legend>
+              <ul class="facet-list">
+                <li>
+                  <button type="button" class="facet-btn" data-facet="category" data-value="" aria-pressed="true" disabled>
+                    <span>すべて</span><span class="facet-count">{rows.length}</span>
+                  </button>
+                </li>
+                {activeCategories.map((cat) => (
+                  <li>
+                    <button type="button" class="facet-btn" data-facet="category" data-value={cat.id} aria-pressed="false" disabled>
+                      <span>{cat.label}</span><span class="facet-count">{cat.count}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
+
+          <fieldset class="facet-group">
+            <legend>製品</legend>
+            <ul class="facet-list">
+              <li>
+                <button type="button" class="facet-btn" data-facet="product" data-value="" aria-pressed="true" disabled>
+                  <span>すべて</span><span class="facet-count">{rows.length}</span>
+                </button>
+              </li>
+              {topProducts.map(([product, count]) => (
+                <li>
+                  <button type="button" class="facet-btn" data-facet="product" data-value={product} aria-pressed="false" disabled>
+                    <span>{product}</span><span class="facet-count">{count}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <a class="facet-all-link" href={sitePath('products/')}>すべての製品（{allProducts.length}）→</a>
+          </fieldset>
+
+          <fieldset class="facet-group">
+            <legend>悪用</legend>
+            <ul class="facet-list">
+              <li>
+                <button type="button" class="facet-btn" data-facet="exploit" data-value="" aria-pressed="true" disabled>
+                  <span>すべて</span><span class="facet-count">{rows.length}</span>
+                </button>
+              </li>
+              {Object.entries(exploitLabels).map(([value, label]) => {
+                const count = rows.filter((row) => row.exploit === value).length;
+                return count > 0 && (
+                  <li>
+                    <button type="button" class="facet-btn" data-facet="exploit" data-value={value} aria-pressed="false" disabled>
+                      <span>{label}</span><span class="facet-count">{count}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+
+          <fieldset class="facet-group">
+            <legend>対応</legend>
+            <ul class="facet-list">
+              <li>
+                <button type="button" class="facet-btn" data-facet="fix" data-value="" aria-pressed="true" disabled>
+                  <span>すべて</span><span class="facet-count">{rows.length}</span>
+                </button>
+              </li>
+              {Object.entries(fixLabels).map(([value, label]) => {
+                const count = rows.filter((row) => row.fix === value).length;
+                return count > 0 && (
+                  <li>
+                    <button type="button" class="facet-btn" data-facet="fix" data-value={value} aria-pressed="false" disabled>
+                      <span>{label}</span><span class="facet-count">{count}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </fieldset>
+        </details>
+      </div>
+
+      {recentUpdates.length > 0 && (
+        <div class="rail-card rail-updates">
+          <h2 class="rail-title">{hasFollowUps ? '最近の続報・訂正' : '最近の更新'}</h2>
+          <ul class="changelog-list tabular">
+            {recentUpdates.map((entry) => (
+              <li>
+                <div class="changelog-head">
+                  <a class="changelog-cve" href={advisoryPath(entry.id)}>{entry.id}</a>
+                  <span class="changelog-date">{shortDate(entry.at)}</span>
+                </div>
+                <div class="changelog-note">{entry.note}</div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </aside>
+
+    <div class="feed-column">
+      <section class="feed-card" aria-labelledby="latest">
+        <div class="feed-toolbar">
+          <div class="feed-toolbar-left">
+            <h1 id="latest" class="tabular" data-result-count aria-live="polite">{rows.length}件</h1>
+            <a class="feed-criteria-link" href={`${sitePath('about/')}#sec-criteria`}>掲載基準を見る</a>
+          </div>
+          <div class="feed-toolbar-right" data-enhancement hidden>
+            <button type="button" class="reset-link" data-reset hidden>解除</button>
+            <select class="sort-select" data-sort aria-label="並び順">
+              <option value="updated">更新順</option>
+              <option value="added">追加順</option>
+              <option value="cvss">CVSS順</option>
+            </select>
+          </div>
+        </div>
+        <div class="search-jump-hint" data-jump-hint hidden>
+          <kbd class="mono">Enter</kbd> で開く
+        </div>
+        {rows.length === 0 && <p class="feed-message">公開済みのアドバイザリはありません。</p>}
+        {rows.length > 0 && preview && <p class="feed-message">試作用のデータです。実際の対策には利用できません。</p>}
+        <p class="empty-feed" data-empty hidden>該当なし</p>
+        <ul class="advisory-feed" data-feed>
+          {rows.map(({ item, addedAt, category, aliases, exploit, fix, fixedText }) => (
+            <li class="feed-item" data-item data-cve={item.id} data-category={category.id} data-product={item.product} data-fix={fix} data-exploit={exploit}
+                data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-cvss={item.cvss ?? -1}>
+              <div>
+                <div class="feed-title-row">
+                  <a class:list={['feed-title', { 'is-retracted-title': item.state === 'withdrawn' }]} href={advisoryPath(item.id)}>{item.title}</a>
+                </div>
+                <div class="feed-meta tabular">
+                  <code class:list={['feed-cve', { retracted: item.state === 'withdrawn' }]}>{item.id}</code>
+                  <span>{item.product}</span>
+                  {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
+                  <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+                  {item.demo && <span>架空データ</span>}
+                </div>
+              </div>
+              <div class="feed-right">
+                <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+                  {item.cvss?.toFixed(1) ?? '—'}
+                </span>
+                {exploit === 'confirmed' && <span class="label label-kev">KEV</span>}
+                {fix === 'withdrawn' && <span class="label">撤回</span>}
+                {(fix === 'unavailable' || fix === 'partial') && <span class="label label-warn">{fixLabels[fix]}</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <nav class="feed-pagination tabular" data-pagination aria-label="ページ送り" hidden></nav>
+      </section>
+    </div>
+  </div>
+</Page>
+
+<script>
+  import '../scripts/filter-advisories';
+</script>

@@ -1,0 +1,358 @@
+---
+import '../styles/site.css';
+import { gaMeasurementId, googleSiteVerification, isSiteBeta, issueBaseUrl, siteName } from '../lib/presentation';
+import { sitePath } from '../lib/urls';
+
+const { title, description, path, noindex = false, activeNav = '', jsonLd = null, ogType = 'website', ogImage = sitePath('og/default.png') } = Astro.props;
+const canonical = path && Astro.site ? new URL(path, Astro.site) : null;
+const ogImageUrl = ogImage && Astro.site ? new URL(ogImage, Astro.site) : null;
+const issueBase = issueBaseUrl();
+const gaId = gaMeasurementId();
+const googleVerification = googleSiteVerification();
+const beta = isSiteBeta();
+const hideFromSearch = noindex || process.env.SITE_NOINDEX === '1';
+const fullTitle = `${title} | ${siteName}`;
+---
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={sitePath('favicon.svg')} />
+    <link rel="alternate" type="application/rss+xml" title={`${siteName} RSS`} href={sitePath('rss.xml')} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
+    {hideFromSearch && <meta name="robots" content="noindex" />}
+    <meta property="og:site_name" content={siteName} />
+    <meta property="og:locale" content="ja_JP" />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {ogImageUrl && <meta property="og:image" content={ogImageUrl} />}
+    {ogImageUrl && <meta property="og:image:width" content="1200" />}
+    {ogImageUrl && <meta property="og:image:height" content="630" />}
+    {ogImageUrl && <meta property="og:image:alt" content={fullTitle} />}
+    <meta name="twitter:card" content={ogImageUrl ? 'summary_large_image' : 'summary'} />
+    <meta name="twitter:title" content={fullTitle} />
+    <meta name="twitter:description" content={description} />
+    {ogImageUrl && <meta name="twitter:image" content={ogImageUrl} />}
+    {jsonLd && <script type="application/ld+json" set:html={JSON.stringify(jsonLd).replace(/</g, '\\u003c')} />}
+    {gaId && (
+      <>
+        <script async src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}></script>
+        <script is:inline define:vars={{ gaId }}>
+          window.dataLayer = window.dataLayer || [];
+          function gtag() {
+            window.dataLayer.push(arguments);
+          }
+          gtag('js', new Date());
+          gtag('config', gaId);
+        </script>
+      </>
+    )}
+    <script is:inline>
+      try {
+        var t = localStorage.getItem('secnote_theme');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
+  </head>
+  <body data-issue-base={issueBase ?? ''}>
+    <a class="skip-link" href="#main">本文へ移動</a>
+    <header class="site-header" data-site-header>
+      <div class="header-inner">
+        <div class="header-left">
+          <a class="brand" href={sitePath()}>
+            <span>{siteName}</span>
+            {beta && <span class="brand-badge" title="ベータ版公開中">Beta</span>}
+          </a>
+          <nav id="site-nav" class="header-nav" aria-label="主要ナビゲーション" data-header-nav>
+            <a href={sitePath()} aria-current={activeNav === 'index' ? 'page' : undefined}>一覧</a>
+            <a href={sitePath('kev/')} aria-current={activeNav === 'kev' ? 'page' : undefined}>KEV</a>
+            <a href={sitePath('products/')} aria-current={activeNav === 'products' ? 'page' : undefined}>製品</a>
+            <a href={sitePath('about/')} aria-current={activeNav === 'about' ? 'page' : undefined}>サイトについて</a>
+            <span class="nav-divider" aria-hidden="true"></span>
+            <button type="button" data-modal="guide">見方・用語</button>
+            <button type="button" data-modal="report">報告・提案</button>
+          </nav>
+        </div>
+        <div class="header-right">
+          <form class="header-search" action={sitePath()} role="search" data-catalog-search>
+            <svg class="icon-search" viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="5.5" />
+              <path d="m13.5 13.5 3.5 3.5" />
+            </svg>
+            <input type="search" name="q" aria-label="CVE・製品を検索" placeholder="CVE・製品名で検索" autocomplete="off" />
+            <kbd aria-hidden="true">/</kbd>
+          </form>
+          <div class="header-controls">
+            <button type="button" class="theme-toggle" data-theme-toggle aria-label="ダークモードに切替" title="配色を切替" hidden>
+              <svg class="icon-sun" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10" cy="10" r="3.5" />
+                <path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1" />
+              </svg>
+              <svg class="icon-moon" viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M16.2 12.6A6.8 6.8 0 0 1 7.4 3.8a6.8 6.8 0 1 0 8.8 8.8Z" />
+              </svg>
+            </button>
+            <button type="button" class="menu-toggle" data-menu-toggle aria-controls="site-nav" aria-expanded="false" aria-label="メニューを開く" title="メニュー" hidden>
+              <svg class="icon-menu" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+                <path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" />
+              </svg>
+              <svg class="icon-close" viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 5l10 10M15 5L5 15" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <main id="main" class="page-wrap">
+      <noscript>
+        <p class="noscript-note">検索・絞り込みや「見方・用語」「報告・提案」モーダルは JavaScript を有効にすると利用できます。記事の閲覧はそのまま可能です。</p>
+      </noscript>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <span>{siteName}</span>
+          {beta && <span class="brand-badge">Beta</span>}
+          {beta && <span class="footer-beta-note">ベータ版公開中・構成や掲載内容は順次改善しています</span>}
+        </div>
+        <div class="footer-links">
+          <a href={sitePath()}>一覧</a>
+          <a href={sitePath('kev/')}>KEV</a>
+          <a href={sitePath('products/')}>製品</a>
+          <a href={sitePath('about/')}>サイトについて</a>
+          <a href={sitePath('terms/')}>利用規約・免責</a>
+          <a href={sitePath('rss.xml')}>RSS</a>
+        </div>
+      </div>
+    </footer>
+    <script>
+      const themeBtn = document.querySelector<HTMLButtonElement>('[data-theme-toggle]');
+      const themeKey = 'secnote_theme';
+      const darkMedia = window.matchMedia('(prefers-color-scheme: dark)');
+
+      function effectiveTheme(): 'dark' | 'light' {
+        const attr = document.documentElement.dataset.theme;
+        if (attr === 'dark' || attr === 'light') return attr;
+        return darkMedia.matches ? 'dark' : 'light';
+      }
+
+      function syncThemeButton() {
+        if (!themeBtn) return;
+        const dark = effectiveTheme() === 'dark';
+        themeBtn.setAttribute('aria-pressed', String(dark));
+        themeBtn.setAttribute('aria-label', dark ? 'ライトモードに切替' : 'ダークモードに切替');
+        themeBtn.title = dark ? 'ライトモードに切替' : 'ダークモードに切替';
+      }
+
+      if (themeBtn) {
+        themeBtn.hidden = false;
+        syncThemeButton();
+        themeBtn.addEventListener('click', () => {
+          const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+          document.documentElement.dataset.theme = next;
+          try { localStorage.setItem(themeKey, next); } catch {}
+          syncThemeButton();
+        });
+        darkMedia.addEventListener('change', () => {
+          if (!document.documentElement.dataset.theme) syncThemeButton();
+        });
+      }
+
+      const siteHeader = document.querySelector<HTMLElement>('[data-site-header]');
+      const menuBtn = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
+      const headerNav = document.querySelector<HTMLElement>('[data-header-nav]');
+      const mobileNavMedia = window.matchMedia('(max-width: 860px)');
+
+      function setMenuOpen(open: boolean) {
+        if (!menuBtn || !headerNav || !siteHeader) return;
+        headerNav.classList.toggle('is-open', open);
+        siteHeader.classList.toggle('is-menu-open', open);
+        menuBtn.setAttribute('aria-expanded', String(open));
+        menuBtn.setAttribute('aria-label', open ? 'メニューを閉じる' : 'メニューを開く');
+      }
+
+      if (menuBtn && headerNav && siteHeader) {
+        siteHeader.classList.add('has-menu-js');
+        menuBtn.hidden = false;
+        menuBtn.addEventListener('click', () => {
+          setMenuOpen(!headerNav.classList.contains('is-open'));
+        });
+        headerNav.addEventListener('click', (event) => {
+          if (event.target instanceof Element && event.target.closest('a, button')) {
+            setMenuOpen(false);
+          }
+        });
+        document.addEventListener('click', (event) => {
+          if (headerNav.classList.contains('is-open') && event.target instanceof Node && !siteHeader.contains(event.target)) {
+            setMenuOpen(false);
+          }
+        });
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && headerNav.classList.contains('is-open')) {
+            setMenuOpen(false);
+            menuBtn.focus();
+          }
+        });
+        mobileNavMedia.addEventListener('change', (event) => {
+          if (!event.matches) setMenuOpen(false);
+        });
+      }
+
+      const search = document.querySelector<HTMLInputElement>('[data-catalog-search] input');
+      document.addEventListener('keydown', (event) => {
+        if (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey
+            && !(event.target instanceof HTMLElement && event.target.closest('input, textarea, select, [contenteditable]'))) {
+          search?.focus();
+          if (search) event.preventDefault();
+        } else if (event.key === 'Escape' && document.activeElement === search && search) {
+          search.value = '';
+          search.dispatchEvent(new Event('input'));
+          search.blur();
+        }
+      });
+
+      const issueBase = document.body.dataset.issueBase || '';
+      const triggers = [...document.querySelectorAll<HTMLElement>('[data-modal]')];
+      if (triggers.length && typeof HTMLDialogElement !== 'undefined') {
+        const dialog = document.createElement('dialog');
+        dialog.className = 'info-modal';
+        dialog.setAttribute('aria-modal', 'true');
+        dialog.setAttribute('aria-labelledby', 'info-modal-title');
+        dialog.innerHTML =
+          '<div class="modal-head">' +
+          '  <h2 id="info-modal-title"></h2>' +
+          '  <button type="button" class="modal-close" aria-label="閉じる" data-modal-close>&times;</button>' +
+          '</div>' +
+          '<div id="info-modal-body" class="modal-body"></div>' +
+          '<div id="info-modal-foot" class="modal-foot"></div>';
+        document.body.appendChild(dialog);
+
+        const titleEl = dialog.querySelector<HTMLElement>('#info-modal-title')!;
+        const bodyEl = dialog.querySelector<HTMLElement>('#info-modal-body')!;
+        const footEl = dialog.querySelector<HTMLElement>('#info-modal-foot')!;
+
+        function buildIssueLink(kind: 'error' | 'request', cve: string) {
+          if (!issueBase) return null;
+          const url = new URL(issueBase);
+          if (kind === 'error') {
+            url.searchParams.set('template', 'error-report.yml');
+            url.searchParams.set('title', cve ? `[誤り報告] ${cve} ` : '[誤り報告] ');
+            if (cve) {
+              url.searchParams.set('cve', cve);
+              url.searchParams.set('article_url', location.href);
+            }
+          } else {
+            url.searchParams.set('template', 'cve-request.yml');
+            url.searchParams.set('title', '[掲載提案] ');
+          }
+          return url.href;
+        }
+
+        function createChoice(href: string | null, heading: string, detail: string) {
+          const el = document.createElement(href ? 'a' : 'div');
+          el.className = 'modal-choice';
+          if (href && el instanceof HTMLAnchorElement) {
+            el.href = href;
+            el.target = '_blank';
+            el.rel = 'noopener noreferrer';
+          }
+          const strong = document.createElement('strong');
+          strong.textContent = heading;
+          const span = document.createElement('span');
+          span.textContent = detail;
+          el.append(strong, span);
+          return el;
+        }
+
+        function createCloseButton() {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'gh-btn';
+          btn.dataset.modalClose = '';
+          btn.textContent = '閉じる';
+          return btn;
+        }
+
+        function openModal(key: string, cve: string) {
+          bodyEl.replaceChildren();
+          footEl.replaceChildren();
+          if (key === 'guide') {
+            titleEl.textContent = '見方・用語';
+            const dl = document.createElement('dl');
+            dl.className = 'modal-dl';
+            const terms: [string, string][] = [
+              ['CVE', '脆弱性を識別する番号です。深刻度の点数ではありません。'],
+              ['CVSS', '脆弱性の深刻度（0.0〜10.0）。版（3.1 / 4.0等）と評価主体を併記します。点数だけで対応順は決めません。'],
+              ['KEV', 'CISAが実際の悪用を確認した脆弱性カタログ。未掲載であっても「悪用されていない」ことは意味しません。'],
+              ['EPSS', '今後30日以内に悪用される確率の推定値（0〜1）。深刻度とは別の参考指標です。'],
+            ];
+            for (const [term, desc] of terms) {
+              const dt = document.createElement('dt');
+              dt.textContent = term;
+              const dd = document.createElement('dd');
+              dd.textContent = desc;
+              dl.append(dt, dd);
+            }
+            bodyEl.append(dl);
+            footEl.append(createCloseButton());
+          } else if (key === 'report') {
+            titleEl.textContent = cve ? `報告・提案（${cve}）` : '報告・提案';
+            const errHref = buildIssueLink('error', cve);
+            const reqHref = buildIssueLink('request', cve);
+            const intro = document.createElement('p');
+            intro.textContent = '公開済みの脆弱性情報について、GitHub Issue から受け付けています。目的に合う窓口を選んでください。';
+            const choices = document.createElement('div');
+            choices.className = 'modal-choices';
+            choices.append(
+              createChoice(
+                errHref,
+                cve ? `${cve} の誤りを報告` : '記事の誤りを報告',
+                errHref
+                  ? '影響範囲・修正版・手順の誤りや続報を根拠URL付きで共有'
+                  : 'GitHubリポジトリ連携後に Issue フォームへ接続されます',
+              ),
+              createChoice(
+                reqHref,
+                '未掲載CVEの掲載を提案',
+                reqHref
+                  ? 'CVE番号・製品名・公式アドバイザリURLを添えて提案'
+                  : 'GitHubリポジトリ連携後に Issue フォームへ接続されます',
+              ),
+            );
+            const warn = document.createElement('div');
+            warn.className = 'modal-warn';
+            const warnStrong = document.createElement('strong');
+            warnStrong.textContent = '未公開の脆弱性は記載しないでください。';
+            warn.append(warnStrong, '第三者製品の未公開情報は、各ベンダーや調整機関の非公開窓口へご連絡ください。');
+            bodyEl.append(intro, choices, warn);
+            footEl.append(createCloseButton());
+          } else {
+            return;
+          }
+          dialog.showModal();
+        }
+
+        dialog.addEventListener('click', (e) => {
+          const target = e.target as HTMLElement | null;
+          if (target === dialog || target?.closest('[data-modal-close]')) dialog.close();
+        });
+
+        for (const trigger of triggers) {
+          trigger.addEventListener('click', (e) => {
+            e.preventDefault();
+            openModal(trigger.dataset.modal ?? '', trigger.dataset.cve ?? '');
+          });
+        }
+      }
+    </script>
+  </body>
+</html>

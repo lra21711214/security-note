@@ -1,0 +1,154 @@
+---
+import Page from '../../layouts/Page.astro';
+import { loadCatalog } from '../../lib/catalog.mjs';
+import { displayDate, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { classifyCategory, searchAliasesFor } from '../../lib/taxonomy';
+import { advisoryPath, productPath, sitePath } from '../../lib/urls';
+
+const advisories = loadCatalog().filter((item) => item.listed && exploitStatus(item) === 'confirmed');
+const preview = !advisories.some((item) => !item.noindex);
+const rows = advisories.map((item) => {
+  const category = classifyCategory(item.product, item.title);
+  const aliases = searchAliasesFor(item.product, item.title, item.visible);
+  return {
+    item,
+    category,
+    aliases,
+    fix: fixStatus(item),
+    fixedText: fixedSummary(item),
+  };
+});
+
+const latestAt = advisories.length
+  ? [...advisories].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0].updatedAt
+  : null;
+const unfixedCount = rows.filter(({ fix }) => fix === 'unavailable' || fix === 'partial').length;
+const pagePath = sitePath('kev/');
+const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
+const description =
+  'CISA KEV（悪用確認済み脆弱性カタログ）に掲載されている脆弱性のみを新しい順に表示します。影響範囲・修正版・確認手順を日本語で確認できます。';
+const jsonLd = canonicalUrl ? {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'CollectionPage',
+      name: `悪用確認済みの脆弱性（CISA KEV）一覧 | ${siteName}`,
+      description,
+      url: canonicalUrl,
+      inLanguage: 'ja',
+      ...(latestAt ? { dateModified: latestAt } : {}),
+      mainEntity: {
+        '@type': 'ItemList',
+        numberOfItems: rows.length,
+        itemListElement: rows.slice(0, 50).map(({ item }, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: new URL(advisoryPath(item.id), Astro.site).href,
+          name: `${item.id} ${item.title}`,
+        })),
+      },
+    },
+    {
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: '一覧', item: new URL(sitePath(), Astro.site).href },
+        { '@type': 'ListItem', position: 2, name: '悪用確認済み（CISA KEV）', item: canonicalUrl },
+      ],
+    },
+  ],
+} : null;
+---
+<Page title="悪用確認済みの脆弱性（CISA KEV）一覧" description={description} path={pagePath} noindex={preview} activeNav="kev" jsonLd={jsonLd}>
+  <nav class="breadcrumb" aria-label="パンくず">
+    <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
+    <span>悪用確認済み（CISA KEV）</span>
+  </nav>
+
+  <section class="feed-card" data-collection-feed aria-labelledby="kev-heading">
+    <div class="feed-toolbar">
+      <div class="feed-toolbar-left">
+        <h1 id="kev-heading" class="tabular">悪用確認済み（CISA KEV）<span class="collection-count" data-collection-count>{rows.length}件</span></h1>
+      </div>
+      <div class="feed-toolbar-right">
+        {unfixedCount > 0 && (
+          <button type="button" class="collection-toggle" data-unfixed-toggle aria-pressed="false" hidden>
+            未修正ありのみ（{unfixedCount}）
+          </button>
+        )}
+        <input class="toolbar-search" type="search" data-collection-search aria-label="KEV掲載のCVE・製品を絞り込み" placeholder="CVE・製品名で絞り込み" autocomplete="off" />
+      </div>
+    </div>
+
+    <div class="collection-intro">
+      <p>
+        米国 CISA が実際の悪用を確認した脆弱性カタログ（<a href="https://www.cisa.gov/known-exploited-vulnerabilities-catalog" target="_blank" rel="noopener noreferrer">CISA KEV</a>）に掲載されている記事のみを一覧表示しています。KEV 未掲載であっても「悪用されていない」ことは意味しません。
+      </p>
+    </div>
+
+    {rows.length === 0 && <p class="feed-message">現在、悪用確認済み（KEV掲載）の記事はありません。</p>}
+    <p class="empty-feed" data-collection-empty hidden>該当なし</p>
+
+    <ul class="advisory-feed">
+      {rows.map(({ item, aliases, fix, fixedText }) => (
+        <li
+          class="feed-item"
+          data-collection-row
+          data-unfixed={fix === 'unavailable' || fix === 'partial' ? '1' : '0'}
+          data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`}
+        >
+          <div>
+            <div class="feed-title-row">
+              <a class="feed-title" href={advisoryPath(item.id)}>{item.title}</a>
+            </div>
+            <div class="feed-meta tabular">
+              <code class="feed-cve">{item.id}</code>
+              <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
+              {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
+              <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+            </div>
+          </div>
+          <div class="feed-right">
+            <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+              {item.cvss?.toFixed(1) ?? '—'}
+            </span>
+            <span class="label label-kev">KEV</span>
+            {(fix === 'unavailable' || fix === 'partial') && <span class="label label-warn">{fixLabels[fix]}</span>}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Page>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-collection-feed]');
+  const search = root?.querySelector<HTMLInputElement>('[data-collection-search]');
+  const unfixedBtn = root?.querySelector<HTMLButtonElement>('[data-unfixed-toggle]');
+  const rows = [...(root?.querySelectorAll<HTMLElement>('[data-collection-row]') ?? [])];
+  const count = root?.querySelector<HTMLElement>('[data-collection-count]');
+  const empty = root?.querySelector<HTMLElement>('[data-collection-empty]');
+
+  let onlyUnfixed = false;
+  function applyFilter() {
+    const q = (search?.value ?? '').normalize('NFKC').trim().toLowerCase();
+    let visible = 0;
+    for (const row of rows) {
+      const hay = (row.dataset.search ?? '').normalize('NFKC').toLowerCase();
+      const ok = (!q || hay.includes(q)) && (!onlyUnfixed || row.dataset.unfixed === '1');
+      row.hidden = !ok;
+      if (ok) visible++;
+    }
+    if (count) count.textContent = visible === rows.length ? `${visible}件` : `${visible} / ${rows.length}件`;
+    if (empty) empty.hidden = visible > 0 || rows.length === 0;
+  }
+
+  if (unfixedBtn) {
+    unfixedBtn.hidden = false;
+    unfixedBtn.addEventListener('click', () => {
+      onlyUnfixed = !onlyUnfixed;
+      unfixedBtn.setAttribute('aria-pressed', String(onlyUnfixed));
+      applyFilter();
+    });
+  }
+  search?.addEventListener('input', applyFilter);
+</script>
