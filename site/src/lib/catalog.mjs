@@ -58,7 +58,7 @@ function validateReferences(value, sources, name) {
         && child.split('\n').some((line) => /^\s*(?:[$>][ \t]|[0-9]+(?:[:|][ \t]+|[ \t]{2,}))/u.test(line))) {
       throw new Error(`${name}: shell prompt or line number in executable code`);
     }
-    if (child !== null && ['at', 'checkedAt', 'publishedAt', 'updatedAt'].includes(field)) {
+    if (child !== null && ['at', 'checkedAt', 'cvePublishedAt', 'publishedAt', 'updatedAt'].includes(field)) {
       const date = new Date(`${child.slice(0, 10)}T00:00:00Z`);
       if (!Number.isFinite(Date.parse(child)) || !Number.isFinite(date.getTime())
           || date.toISOString().slice(0, 10) !== child.slice(0, 10)

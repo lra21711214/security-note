@@ -116,7 +116,10 @@ if (isV2) {
             <span class:list={['label', { 'label-fix': fix === 'available' }]}>{fixLabels[fix]}</span>
             <span>CVSS{item.cvssVersion && ` ${item.cvssVersion}`}: <strong class="hero-score">{score}</strong></span>
             <span class="hero-sep" aria-hidden="true">·</span><span>悪用: {exploitLabels[exploit]}</span>
-            <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+            {item.cvePublishedAt && <>
+              <span class="hero-sep" aria-hidden="true">·</span><span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+            </>}
+            <span class="hero-sep" aria-hidden="true">·</span><span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
           </div>
           <h1>{item.title}</h1>
           <p class="article-lead"><ArticleText text={item.summary} /></p>
@@ -186,6 +189,7 @@ if (isV2) {
               <div class="meta-dl-row"><dt>CVSS</dt><dd class="mono">{score}{item.cvssVersion && ` (${item.cvssVersion})`}</dd></div>
               <div class="meta-dl-row"><dt>悪用</dt><dd>{exploitLabels[exploit]}</dd></div>
               <div class="meta-dl-row"><dt>対応</dt><dd class:list={[{ 'ver-fixed': fix === 'available' }]}>{fixLabels[fix]}</dd></div>
+              {item.cvePublishedAt && <div class="meta-dl-row"><dt>CVE公開</dt><dd class="mono"><time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></dd></div>}
               <div class="meta-dl-row"><dt>更新</dt><dd class="mono"><time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></dd></div>
             </dl>
           </section>

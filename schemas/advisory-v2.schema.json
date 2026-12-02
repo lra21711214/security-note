@@ -106,6 +106,7 @@
         { "if": { "properties": { "status": { "enum": ["confirmed", "not_reported"] } } }, "then": { "properties": { "sourceIds": { "$ref": "#/definitions/evidence" } } } }
       ]
     },
+    "cvePublishedAt": { "$ref": "#/definitions/time" },
     "publishedAt": { "anyOf": [{ "$ref": "#/definitions/time" }, { "type": "null" }] },
     "updatedAt": { "$ref": "#/definitions/time" },
     "distributions": { "type": "array", "items": { "$ref": "#/definitions/distribution" } },

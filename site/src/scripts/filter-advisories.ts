@@ -80,16 +80,33 @@ if (catalog && form && input && list && select && reset && count && empty) {
     pagination.replaceChildren(info, controls);
   }
 
+  function parseTs(value?: string): number | null {
+    const t = Date.parse(value ?? '');
+    return Number.isFinite(t) ? t : null;
+  }
+
+  function cmpDesc(a: number | null, b: number | null): number {
+    if (a === null && b === null) return 0;
+    if (a === null) return 1;
+    if (b === null) return -1;
+    return b - a;
+  }
+
   function render(save: boolean) {
     if (!input || !select || !reset || !count || !empty || !list) return;
     const query = normalize(input.value);
     const sorted = [...rows].sort((a, b) => {
-      const updatedOrder = Date.parse(b.dataset.updated ?? '') - Date.parse(a.dataset.updated ?? '');
-      const addedOrder = Date.parse(b.dataset.added ?? b.dataset.updated ?? '') - Date.parse(a.dataset.added ?? a.dataset.updated ?? '');
+      const updatedOrder = cmpDesc(parseTs(a.dataset.updated), parseTs(b.dataset.updated));
+      const addedOrder = cmpDesc(
+        parseTs(a.dataset.added ?? a.dataset.updated),
+        parseTs(b.dataset.added ?? b.dataset.updated),
+      );
+      const cveOrder = cmpDesc(parseTs(a.dataset.cvePublished), parseTs(b.dataset.cvePublished));
       const scoreOrder = Number(b.dataset.cvss ?? -1) - Number(a.dataset.cvss ?? -1);
-      if (select.value === 'cvss') return scoreOrder || updatedOrder || addedOrder;
-      if (select.value === 'added') return addedOrder || updatedOrder || scoreOrder;
-      return updatedOrder || addedOrder || scoreOrder;
+      if (select.value === 'cvss') return scoreOrder || addedOrder || updatedOrder;
+      if (select.value === 'updated') return updatedOrder || addedOrder || scoreOrder;
+      if (select.value === 'cve') return cveOrder || addedOrder || updatedOrder;
+      return addedOrder || updatedOrder || scoreOrder;
     });
     list.append(...sorted);
 
@@ -119,13 +136,13 @@ if (catalog && form && input && list && select && reset && count && empty) {
     }
     count.textContent = visible.length === rows.length ? `${visible.length}件` : `${visible.length} / ${rows.length}件`;
     empty.hidden = visible.length > 0 || rows.length === 0;
-    reset.hidden = !query && keys.every((key) => !selected[key]) && select.value === 'updated';
+    reset.hidden = !query && keys.every((key) => !selected[key]) && select.value === 'added';
     if (jumpHint) jumpHint.hidden = !(visible.length === 1 && query);
     renderPagination(visible.length, startIdx, endIdx, totalPages);
 
     if (save) {
       const url = new URL(location.href);
-      const sortParam = select.value === 'updated' ? '' : select.value;
+      const sortParam = select.value === 'added' ? '' : select.value;
       const pageParam = currentPage > 1 ? String(currentPage) : '';
       for (const [key, value] of Object.entries({ q: input.value.trim(), ...selected, sort: sortParam, page: pageParam })) {
         if (value) url.searchParams.set(key, value);
@@ -138,7 +155,7 @@ if (catalog && form && input && list && select && reset && count && empty) {
   const params = new URLSearchParams(location.search);
   input.value = params.get('q') ?? '';
   const initialSort = params.get('sort');
-  select.value = initialSort === 'cvss' || initialSort === 'added' ? initialSort : 'updated';
+  select.value = initialSort === 'cvss' || initialSort === 'updated' || initialSort === 'cve' ? initialSort : 'added';
   const initialPage = Number.parseInt(params.get('page') ?? '1', 10);
   if (Number.isFinite(initialPage) && initialPage >= 1) currentPage = initialPage;
   for (const key of keys) {
@@ -168,7 +185,7 @@ if (catalog && form && input && list && select && reset && count && empty) {
   });
   reset.addEventListener('click', () => {
     input.value = '';
-    select.value = 'updated';
+    select.value = 'added';
     currentPage = 1;
     for (const key of keys) selected[key] = '';
     render(true);

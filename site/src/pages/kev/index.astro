@@ -7,17 +7,29 @@ import { advisoryPath, productPath, sitePath } from '../../lib/urls';
 
 const advisories = loadCatalog().filter((item) => item.listed && exploitStatus(item) === 'confirmed');
 const preview = !advisories.some((item) => !item.noindex);
-const rows = advisories.map((item) => {
-  const category = classifyCategory(item.product, item.title);
-  const aliases = searchAliasesFor(item.product, item.title, item.visible);
-  return {
-    item,
-    category,
-    aliases,
-    fix: fixStatus(item),
-    fixedText: fixedSummary(item),
-  };
-});
+const rows = advisories
+  .map((item) => {
+    const historyTimes = Array.isArray(item.history)
+      ? item.history.map((entry) => entry.at).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))
+      : [];
+    const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
+    const category = classifyCategory(item.product, item.title);
+    const aliases = searchAliasesFor(item.product, item.title, item.visible);
+    return {
+      item,
+      addedAt,
+      category,
+      aliases,
+      fix: fixStatus(item),
+      fixedText: fixedSummary(item),
+    };
+  })
+  .sort(
+    (a, b) =>
+      Date.parse(b.addedAt) - Date.parse(a.addedAt) ||
+      Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt) ||
+      a.item.id.localeCompare(b.item.id),
+  );
 
 const latestAt = advisories.length
   ? [...advisories].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0].updatedAt
@@ -104,7 +116,8 @@ const jsonLd = canonicalUrl ? {
               <code class="feed-cve">{item.id}</code>
               <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-              <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+              {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
+              <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
             </div>
           </div>
           <div class="feed-right">

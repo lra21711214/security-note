@@ -27,16 +27,28 @@ export function getStaticPaths() {
 
 const { productName, items } = Astro.props;
 const preview = !items.some((item) => !item.noindex);
-const rows = items.map((item) => {
-  const aliases = searchAliasesFor(item.product, item.title, item.visible);
-  return {
-    item,
-    aliases,
-    exploit: exploitStatus(item),
-    fix: fixStatus(item),
-    fixedText: fixedSummary(item),
-  };
-});
+const rows = items
+  .map((item) => {
+    const historyTimes = Array.isArray(item.history)
+      ? item.history.map((entry) => entry.at).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))
+      : [];
+    const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
+    const aliases = searchAliasesFor(item.product, item.title, item.visible);
+    return {
+      item,
+      addedAt,
+      aliases,
+      exploit: exploitStatus(item),
+      fix: fixStatus(item),
+      fixedText: fixedSummary(item),
+    };
+  })
+  .sort(
+    (a, b) =>
+      Date.parse(b.addedAt) - Date.parse(a.addedAt) ||
+      Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt) ||
+      a.item.id.localeCompare(b.item.id),
+  );
 
 const category = classifyCategory(productName, items[0]?.title ?? '');
 const kevCount = rows.filter(({ exploit }) => exploit === 'confirmed').length;
@@ -133,7 +145,8 @@ const jsonLd = canonicalUrl ? {
             <div class="feed-meta tabular">
               <code class="feed-cve">{item.id}</code>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-              <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+              {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
+              <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
             </div>
           </div>
           <div class="feed-right">

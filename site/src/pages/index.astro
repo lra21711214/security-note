@@ -7,23 +7,30 @@ import { advisoryPath, sitePath } from '../lib/urls';
 
 const advisories = loadCatalog().filter((item) => item.listed);
 const preview = !advisories.some((item) => !item.noindex);
-const rows = advisories.map((item) => {
-  const historyTimes = Array.isArray(item.history)
-    ? item.history.map((entry) => entry.at).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))
-    : [];
-  const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
-  const category = classifyCategory(item.product, item.title);
-  const aliases = searchAliasesFor(item.product, item.title, item.visible);
-  return {
-    item,
-    addedAt,
-    category,
-    aliases,
-    exploit: exploitStatus(item),
-    fix: fixStatus(item),
-    fixedText: fixedSummary(item),
-  };
-});
+const rows = advisories
+  .map((item) => {
+    const historyTimes = Array.isArray(item.history)
+      ? item.history.map((entry) => entry.at).filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b))
+      : [];
+    const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
+    const category = classifyCategory(item.product, item.title);
+    const aliases = searchAliasesFor(item.product, item.title, item.visible);
+    return {
+      item,
+      addedAt,
+      category,
+      aliases,
+      exploit: exploitStatus(item),
+      fix: fixStatus(item),
+      fixedText: fixedSummary(item),
+    };
+  })
+  .sort(
+    (a, b) =>
+      Date.parse(b.addedAt) - Date.parse(a.addedAt) ||
+      Date.parse(b.item.updatedAt) - Date.parse(a.item.updatedAt) ||
+      a.item.id.localeCompare(b.item.id),
+  );
 
 const categoryCounts = new Map<string, number>();
 for (const { category } of rows) {
@@ -200,8 +207,9 @@ const jsonLd = homeUrl ? {
           <div class="feed-toolbar-right" data-enhancement hidden>
             <button type="button" class="reset-link" data-reset hidden>解除</button>
             <select class="sort-select" data-sort aria-label="並び順">
+              <option value="added" selected>追加順</option>
+              <option value="cve">CVE公開順</option>
               <option value="updated">更新順</option>
-              <option value="added">追加順</option>
               <option value="cvss">CVSS順</option>
             </select>
           </div>
@@ -215,7 +223,7 @@ const jsonLd = homeUrl ? {
         <ul class="advisory-feed" data-feed>
           {rows.map(({ item, addedAt, category, aliases, exploit, fix, fixedText }) => (
             <li class="feed-item" data-item data-cve={item.id} data-category={category.id} data-product={item.product} data-fix={fix} data-exploit={exploit}
-                data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-cvss={item.cvss ?? -1}>
+                data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-cve-published={item.cvePublishedAt ?? ''} data-cvss={item.cvss ?? -1}>
               <div>
                 <div class="feed-title-row">
                   <a class:list={['feed-title', { 'is-retracted-title': item.state === 'withdrawn' }]} href={advisoryPath(item.id)}>{item.title}</a>
@@ -224,7 +232,8 @@ const jsonLd = homeUrl ? {
                   <code class:list={['feed-cve', { retracted: item.state === 'withdrawn' }]}>{item.id}</code>
                   <span>{item.product}</span>
                   {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-                  <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time>
+                  {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
+                  <span>更新 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
                   {item.demo && <span>架空データ</span>}
                 </div>
               </div>
