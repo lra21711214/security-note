@@ -1,7 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import { loadCatalog } from '../lib/catalog.mjs';
-import { displayDate, exploitLabels, exploitStatus, fixedSummary, fixLabels, fixStatus, shortDate, siteName } from '../lib/presentation';
+import { displayDate, displayDateTime, displayTime, exploitLabels, exploitStatus, fixedSummary, fixLabels, fixStatus, shortDate, siteName } from '../lib/presentation';
 import { CATEGORY_LABELS, CATEGORY_ORDER, classifyCategory, searchAliasesFor } from '../lib/taxonomy';
 import { advisoryPath, sitePath } from '../lib/urls';
 
@@ -187,7 +187,7 @@ const jsonLd = homeUrl ? {
               <li>
                 <div class="changelog-head">
                   <a class="changelog-cve" href={advisoryPath(entry.id)}>{entry.id}</a>
-                  <span class="changelog-date">{shortDate(entry.at)}</span>
+                  <span class="changelog-date" title={displayDateTime(entry.at)}>{shortDate(entry.at)}</span>
                 </div>
                 <div class="changelog-note">{entry.note}</div>
               </li>
@@ -232,9 +232,16 @@ const jsonLd = homeUrl ? {
                   <code class:list={['feed-cve', { retracted: item.state === 'withdrawn' }]}>{item.id}</code>
                   <span>{item.product}</span>
                   {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-                  {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
-                  <span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
                   {item.demo && <span>架空データ</span>}
+                </div>
+                <div class="feed-dates tabular">
+                  {item.cvePublishedAt && <>
+                    <span class="meta-date-item">CVE公開 <time class="mono" datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+                    <span class="meta-sep" aria-hidden="true">·</span>
+                  </>}
+                  <span class="meta-date-item">
+                    記事更新 <time datetime={item.updatedAt}><span class="meta-updated-val">{displayDate(item.updatedAt)}{displayTime(item.updatedAt) && ` ${displayTime(item.updatedAt)}`}</span>{displayTime(item.updatedAt) && <span class="meta-tz"> JST</span>}</time>
+                  </span>
                 </div>
               </div>
               <div class="feed-right">

@@ -1,7 +1,7 @@
 ---
 import Page from '../../layouts/Page.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
-import { displayDate, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { displayDate, displayDateTime, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
 import { classifyCategory, searchAliasesFor } from '../../lib/taxonomy';
 import { advisoryPath, productPath, productSlug, sitePath } from '../../lib/urls';
 
@@ -122,7 +122,7 @@ const jsonLd = canonicalUrl ? {
     <div class="collection-intro tabular">
       <p>
         分野：<a href={`${sitePath()}?category=${encodeURIComponent(category.id)}`}>{category.label}</a>
-        {latestAt && <> · 最終更新 <time datetime={latestAt}>{displayDate(latestAt)}</time></>}
+        {latestAt && <> · 最終更新 <time datetime={latestAt}>{displayDateTime(latestAt)}</time></>}
         {kevCount > 0 && <> · <a href={sitePath('kev/')}>悪用確認済み（KEV）{kevCount}件</a></>}
         {unfixedCount > 0 && <> · 未修正あり {unfixedCount}件</>}
       </p>
@@ -145,8 +145,15 @@ const jsonLd = canonicalUrl ? {
             <div class="feed-meta tabular">
               <code class="feed-cve">{item.id}</code>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-              {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
-              <span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+            </div>
+            <div class="feed-dates tabular">
+              {item.cvePublishedAt && <>
+                <span class="meta-date-item">CVE公開 <time class="mono" datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+              </>}
+              <span class="meta-date-item">
+                記事更新 <time datetime={item.updatedAt}><span class="meta-updated-val">{displayDate(item.updatedAt)}{displayTime(item.updatedAt) && ` ${displayTime(item.updatedAt)}`}</span>{displayTime(item.updatedAt) && <span class="meta-tz"> JST</span>}</time>
+              </span>
             </div>
           </div>
           <div class="feed-right">

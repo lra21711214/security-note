@@ -78,6 +78,22 @@ export function displayDate(value: string) {
   return parts.filter(({ type }) => type !== 'literal').map(({ value }) => value).join('-');
 }
 
+export function displayTime(value: string) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const parts = new Intl.DateTimeFormat('ja-JP', {
+    timeZone: 'Asia/Tokyo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(value));
+  const hour = parts.find(({ type }) => type === 'hour')?.value;
+  const minute = parts.find(({ type }) => type === 'minute')?.value;
+  return hour && minute ? `${hour}:${minute}` : null;
+}
+
+export function displayDateTime(value: string) {
+  const date = displayDate(value);
+  const time = displayTime(value);
+  return time ? `${date} ${time} JST` : date;
+}
+
 export function shortDate(value: string) {
   return displayDate(value).slice(5);
 }

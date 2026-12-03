@@ -1164,6 +1164,36 @@ time, .cvss-pill, .facet-count, .tabular {
   color: var(--text-sub);
 }
 
+.feed-dates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.45rem;
+  margin-top: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.meta-date-item {
+  white-space: nowrap;
+}
+
+.meta-sep {
+  color: var(--border-strong);
+  user-select: none;
+}
+
+.meta-updated-val {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  color: var(--text-sub);
+}
+
+.meta-tz {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .feed-right {
   display: flex;
   align-items: center;

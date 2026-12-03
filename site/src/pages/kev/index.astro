@@ -1,7 +1,7 @@
 ---
 import Page from '../../layouts/Page.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
-import { displayDate, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { displayDate, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
 import { classifyCategory, searchAliasesFor } from '../../lib/taxonomy';
 import { advisoryPath, productPath, sitePath } from '../../lib/urls';
 
@@ -116,8 +116,15 @@ const jsonLd = canonicalUrl ? {
               <code class="feed-cve">{item.id}</code>
               <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
-              {item.cvePublishedAt && <span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>}
-              <span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+            </div>
+            <div class="feed-dates tabular">
+              {item.cvePublishedAt && <>
+                <span class="meta-date-item">CVE公開 <time class="mono" datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+                <span class="meta-sep" aria-hidden="true">·</span>
+              </>}
+              <span class="meta-date-item">
+                記事更新 <time datetime={item.updatedAt}><span class="meta-updated-val">{displayDate(item.updatedAt)}{displayTime(item.updatedAt) && ` ${displayTime(item.updatedAt)}`}</span>{displayTime(item.updatedAt) && <span class="meta-tz"> JST</span>}</time>
+              </span>
             </div>
           </div>
           <div class="feed-right">

@@ -1,5 +1,5 @@
 ---
-import { displayDate, exploitFullLabels } from '../lib/presentation';
+import { displayDate, displayDateTime, exploitFullLabels } from '../lib/presentation';
 import ArticleText from './ArticleText.astro';
 import ArticleCode from './ArticleCode.astro';
 import ArticleCitations from './ArticleCitations.astro';
@@ -182,6 +182,6 @@ for (const group of groupSteps('verify')) {
   </li>)}</ol>
   <h3>更新履歴</h3>
   {history.length ? <ul class="history-list">{history.map(({ at, reason, sourceIds }) => <li>
-    <time datetime={at}>{displayDate(at)}</time><ArticleText text={reason} /><ArticleCitations sources={item.sources} ids={sourceIds} />
+    <time class="mono tabular" datetime={at}>{displayDateTime(at)}</time><ArticleText text={reason} /><ArticleCitations sources={item.sources} ids={sourceIds} />
   </li>)}</ul> : <p>更新履歴はありません。</p>}
 </section>

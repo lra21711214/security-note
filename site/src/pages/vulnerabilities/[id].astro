@@ -4,7 +4,7 @@ import '../../styles/article-v5.css';
 import ArticleText from '../../components/ArticleText.astro';
 import DistributionArticle from '../../components/DistributionArticle.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
-import { displayDate, exploitLabels, exploitStatus, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { displayDate, displayTime, exploitLabels, exploitStatus, fixLabels, fixStatus, siteName } from '../../lib/presentation';
 import { classifyCategory } from '../../lib/taxonomy';
 import { advisoryPath, productPath, sitePath } from '../../lib/urls';
 
@@ -96,10 +96,15 @@ if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
             <span class:list={['label', { 'label-fix': fix === 'available' }]}>{fixLabels[fix]}</span>
             <span>CVSS{item.cvssVersion && ` ${item.cvssVersion}`}: <strong class="hero-score">{score}</strong></span>
             <span class="hero-sep" aria-hidden="true">·</span><span>悪用: {exploitLabels[exploit]}</span>
+          </div>
+          <div class="hero-dates tabular">
             {item.cvePublishedAt && <>
-              <span class="hero-sep" aria-hidden="true">·</span><span>CVE公開 <time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+              <span class="meta-date-item">CVE公開 <time class="mono" datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></span>
+              <span class="hero-sep" aria-hidden="true">·</span>
             </>}
-            <span class="hero-sep" aria-hidden="true">·</span><span>記事更新日 <time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></span>
+            <span class="meta-date-item">
+              記事更新 <time datetime={item.updatedAt}><span class="meta-updated-val">{displayDate(item.updatedAt)}{displayTime(item.updatedAt) && ` ${displayTime(item.updatedAt)}`}</span>{displayTime(item.updatedAt) && <span class="meta-tz"> JST</span>}</time>
+            </span>
           </div>
           <h1>{item.title}</h1>
           <p class="article-lead"><ArticleText text={item.summary} /></p>
@@ -175,7 +180,15 @@ if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
               <div class="meta-dl-row"><dt>悪用</dt><dd>{exploitLabels[exploit]}</dd></div>
               <div class="meta-dl-row"><dt>対応</dt><dd class:list={[{ 'ver-fixed': fix === 'available' }]}>{fixLabels[fix]}</dd></div>
               {item.cvePublishedAt && <div class="meta-dl-row"><dt>CVE公開</dt><dd class="mono"><time datetime={item.cvePublishedAt}>{displayDate(item.cvePublishedAt)}</time></dd></div>}
-              <div class="meta-dl-row"><dt>記事更新日</dt><dd class="mono"><time datetime={item.updatedAt}>{displayDate(item.updatedAt)}</time></dd></div>
+              <div class="meta-dl-row meta-dl-row-top">
+                <dt>記事更新</dt>
+                <dd class="mono">
+                  <time class="aside-datetime" datetime={item.updatedAt}>
+                    <span>{displayDate(item.updatedAt)}</span>
+                    {displayTime(item.updatedAt) && <span class="aside-time">{displayTime(item.updatedAt)} JST</span>}
+                  </time>
+                </dd>
+              </div>
             </dl>
           </section>
           <nav class="aside-section desktop-toc" aria-label="この記事の目次">
