@@ -2,6 +2,7 @@
 import Page from '../../layouts/Page.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
 import { displayDate, exploitStatus, fixStatus, siteName } from '../../lib/presentation';
+import { CATEGORY_LABELS, CATEGORY_ORDER, classifyCategory, type CategoryId } from '../../lib/taxonomy';
 import { productPath, productSlug, sitePath } from '../../lib/urls';
 
 const advisories = loadCatalog().filter((item) => item.listed);
@@ -14,19 +15,28 @@ type ProductSummary = {
   hasUnfixed: boolean;
   latestAt: string;
   providers: Set<string>;
+  categoryId: CategoryId;
+  categoryLabel: string;
+  sampleTitle: string;
 };
 
 const map = new Map<string, ProductSummary>();
 for (const item of advisories) {
   const key = productSlug(item.product);
-  const existing = map.get(key) ?? {
-    name: item.product,
-    count: 0,
-    hasKev: false,
-    hasUnfixed: false,
-    latestAt: item.updatedAt,
-    providers: new Set<string>(),
-  };
+  const existing = map.get(key) ?? (() => {
+    const cat = classifyCategory(item.product, item.title);
+    return {
+      name: item.product,
+      count: 0,
+      hasKev: false,
+      hasUnfixed: false,
+      latestAt: item.updatedAt,
+      providers: new Set<string>(),
+      categoryId: cat.id,
+      categoryLabel: cat.label,
+      sampleTitle: item.title,
+    };
+  })();
   existing.count += 1;
   if (exploitStatus(item) === 'confirmed') existing.hasKev = true;
   const fix = fixStatus(item);
@@ -39,9 +49,17 @@ for (const item of advisories) {
 }
 
 const products = [...map.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'ja'));
+const groupedCategories = CATEGORY_ORDER
+  .map((id) => ({
+    id,
+    label: CATEGORY_LABELS[id],
+    items: products.filter((p) => p.categoryId === id),
+  }))
+  .filter((group) => group.items.length > 0);
+
 const pagePath = sitePath('products/');
 const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
-const description = '掲載している対象製品の一覧から、製品ごとのCVEアドバイザリを探せます。';
+const description = '掲載している対象製品を分野別に一覧表示します。製品ごとのCVEアドバイザリ確認やマイウォッチ登録が可能です。';
 const jsonLd = canonicalUrl ? {
   '@context': 'https://schema.org',
   '@graph': [
@@ -79,53 +97,178 @@ const jsonLd = canonicalUrl ? {
         <h1 class="tabular" data-product-count>{products.length}製品</h1>
       </div>
       <div class="feed-toolbar-right">
-        <input class="toolbar-search" type="search" data-product-search aria-label="製品名で絞り込み" placeholder="製品名で絞り込み" autocomplete="off" />
+        <input class="toolbar-search" type="search" data-product-search aria-label="製品名で絞り込み" placeholder="製品名・分野で絞り込み" autocomplete="off" />
       </div>
+    </div>
+
+    <div class="feed-quickbar tabular" data-product-catbar>
+      <button type="button" class="quick-chip" data-product-cat="" aria-pressed="true">すべて ({products.length})</button>
+      <button type="button" class="quick-chip quick-chip-watch" data-product-watch-filter aria-pressed="false" hidden>★ ウォッチ中 (0)</button>
+      {groupedCategories.map((group) => (
+        <button type="button" class="quick-chip" data-product-cat={group.id} aria-pressed="false">
+          {group.label} ({group.items.length})
+        </button>
+      ))}
+    </div>
+
+    <div class="collection-intro">
+      <p>
+        気になる製品を「☆ ウォッチ」登録しておくと、<a href={`${sitePath()}?watched=1`}>脆弱性一覧</a>の「★ マイウォッチ」からワンクリックで絞り込めます（ブラウザに保存されます）。
+      </p>
     </div>
 
     {products.length === 0 && <p class="feed-message">掲載中の製品はありません。</p>}
     <p class="empty-feed" data-product-empty hidden>該当なし</p>
 
-    <ul class="product-list">
-      {products.map((prod) => (
-        <li class="product-row" data-product-row data-search={`${prod.name} ${[...prod.providers].join(' ')}`}>
-          <div>
-            <a class="product-name" href={productPath(prod.name)}>{prod.name}</a>
-            <div class="product-meta tabular">
-              最終更新 {displayDate(prod.latestAt)}
-              {prod.providers.size > 0 && ` · ${[...prod.providers].join(' / ')}`}
-            </div>
+    <div class="product-groups" data-product-groups>
+      {groupedCategories.map((group) => (
+        <section class="product-group" data-product-group={group.id} aria-labelledby={`cat-${group.id}`}>
+          <div class="product-group-head tabular">
+            <h2 id={`cat-${group.id}`}>{group.label}</h2>
+            <span class="product-group-count" data-group-count>{group.items.length}製品</span>
           </div>
-          <div class="product-right tabular">
-            {prod.hasKev && <span class="label label-kev">KEVあり</span>}
-            {prod.hasUnfixed && <span class="label label-warn">未修正あり</span>}
-            <span class="product-stat">{prod.count}件</span>
-          </div>
-        </li>
+          <ul class="product-list">
+            {group.items.map((prod) => (
+              <li
+                class="product-row"
+                data-product-row
+                data-product-name={prod.name}
+                data-category={group.id}
+                data-search={`${prod.name} ${group.label} ${[...prod.providers].join(' ')}`}
+              >
+                <div class="product-main">
+                  <a class="product-name" href={productPath(prod.name)}>{prod.name}</a>
+                  <div class="product-meta tabular">
+                    最終更新 {displayDate(prod.latestAt)}
+                    {prod.providers.size > 0 && ` · ${[...prod.providers].join(' / ')}`}
+                  </div>
+                </div>
+                <div class="product-right tabular">
+                  {prod.hasKev && <span class="label label-kev">KEVあり</span>}
+                  {prod.hasUnfixed && <span class="label label-warn">未修正あり</span>}
+                  <span class="product-stat">{prod.count}件</span>
+                  <button
+                    type="button"
+                    class="watch-btn"
+                    data-watch-toggle={prod.name}
+                    aria-pressed="false"
+                    title={`${prod.name} をマイウォッチに追加`}
+                  >
+                    <span class="watch-star" aria-hidden="true">☆</span>
+                    <span class="watch-label">ウォッチ</span>
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       ))}
-    </ul>
+    </div>
   </div>
 </Page>
 
 <script>
+  import { loadWatchedProducts, toggleWatchedProduct } from '../../lib/watchlist';
+
   const dir = document.querySelector('[data-product-dir]');
   const search = dir?.querySelector<HTMLInputElement>('[data-product-search]');
   const rows = [...(dir?.querySelectorAll<HTMLElement>('[data-product-row]') ?? [])];
+  const groups = [...(dir?.querySelectorAll<HTMLElement>('[data-product-group]') ?? [])];
+  const catBtns = [...(dir?.querySelectorAll<HTMLButtonElement>('[data-product-cat]') ?? [])];
+  const watchFilterBtn = dir?.querySelector<HTMLButtonElement>('[data-product-watch-filter]');
+  const watchBtns = [...(dir?.querySelectorAll<HTMLButtonElement>('[data-watch-toggle]') ?? [])];
   const count = dir?.querySelector<HTMLElement>('[data-product-count]');
   const empty = dir?.querySelector<HTMLElement>('[data-product-empty]');
 
-  if (search && rows.length) {
-    search.addEventListener('input', () => {
-      const q = search.value.normalize('NFKC').trim().toLowerCase();
-      let visible = 0;
-      for (const row of rows) {
+  let activeCat = '';
+  let watchedOnly = false;
+  let watchedSet = new Set(loadWatchedProducts());
+
+  function syncWatchButtons() {
+    for (const btn of watchBtns) {
+      const name = btn.dataset.watchToggle ?? '';
+      const active = watchedSet.has(name);
+      btn.setAttribute('aria-pressed', String(active));
+      btn.title = active ? `${name} をマイウォッチから解除` : `${name} をマイウォッチに追加`;
+      const star = btn.querySelector('.watch-star');
+      const label = btn.querySelector('.watch-label');
+      if (star) star.textContent = active ? '★' : '☆';
+      if (label) label.textContent = active ? 'ウォッチ中' : 'ウォッチ';
+    }
+    if (watchFilterBtn) {
+      const n = rows.filter((row) => watchedSet.has(row.dataset.productName ?? '')).length;
+      watchFilterBtn.textContent = `★ ウォッチ中 (${n})`;
+      watchFilterBtn.hidden = n === 0 && !watchedOnly;
+      watchFilterBtn.setAttribute('aria-pressed', String(watchedOnly));
+    }
+  }
+
+  function applyFilter() {
+    const q = (search?.value ?? '').normalize('NFKC').trim().toLowerCase();
+    let visible = 0;
+
+    for (const group of groups) {
+      const groupRows = [...group.querySelectorAll<HTMLElement>('[data-product-row]')];
+      let groupVisible = 0;
+      for (const row of groupRows) {
         const hay = (row.dataset.search ?? '').normalize('NFKC').toLowerCase();
-        const ok = !q || hay.includes(q);
+        const cat = row.dataset.category ?? '';
+        const name = row.dataset.productName ?? '';
+        const okQuery = !q || hay.includes(q);
+        const okCat = !activeCat || cat === activeCat;
+        const okWatch = !watchedOnly || watchedSet.has(name);
+        const ok = okQuery && okCat && okWatch;
         row.hidden = !ok;
-        if (ok) visible++;
+        if (ok) {
+          visible++;
+          groupVisible++;
+        }
       }
-      if (count) count.textContent = visible === rows.length ? `${visible}製品` : `${visible} / ${rows.length}製品`;
-      if (empty) empty.hidden = visible > 0;
+      group.hidden = groupVisible === 0;
+      const groupCount = group.querySelector<HTMLElement>('[data-group-count]');
+      if (groupCount) groupCount.textContent = `${groupVisible}製品`;
+    }
+
+    for (const btn of catBtns) {
+      btn.setAttribute('aria-pressed', String(!watchedOnly && (btn.dataset.productCat ?? '') === activeCat));
+    }
+    if (watchFilterBtn) {
+      watchFilterBtn.setAttribute('aria-pressed', String(watchedOnly));
+    }
+    if (count) count.textContent = visible === rows.length ? `${visible}製品` : `${visible} / ${rows.length}製品`;
+    if (empty) empty.hidden = visible > 0;
+  }
+
+  if (dir && rows.length) {
+    search?.addEventListener('input', applyFilter);
+
+    for (const btn of catBtns) {
+      btn.addEventListener('click', () => {
+        activeCat = btn.dataset.productCat ?? '';
+        watchedOnly = false;
+        applyFilter();
+      });
+    }
+
+    watchFilterBtn?.addEventListener('click', () => {
+      watchedOnly = !watchedOnly;
+      if (watchedOnly) activeCat = '';
+      applyFilter();
     });
+
+    for (const btn of watchBtns) {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.watchToggle ?? '';
+        if (!name) return;
+        const result = toggleWatchedProduct(name);
+        watchedSet = new Set(result.list);
+        if (watchedOnly && watchedSet.size === 0) watchedOnly = false;
+        syncWatchButtons();
+        applyFilter();
+      });
+    }
+
+    syncWatchButtons();
+    applyFilter();
   }
 </script>

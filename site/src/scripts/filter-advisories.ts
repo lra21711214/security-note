@@ -1,30 +1,86 @@
-const catalog = document.querySelector('[data-catalog]');
+import { loadWatchedProducts } from '../lib/watchlist';
+import type { AdvisoryIndexItem } from '../pages/advisories-index.json';
+
+const catalog = document.querySelector<HTMLElement>('[data-catalog]');
 const form = document.querySelector<HTMLFormElement>('[data-catalog-search]');
 const input = form?.querySelector<HTMLInputElement>('input[type="search"]');
-const list = catalog?.querySelector('[data-feed]');
+const list = catalog?.querySelector<HTMLElement>('[data-feed]');
 const select = catalog?.querySelector<HTMLSelectElement>('[data-sort]');
 const reset = catalog?.querySelector<HTMLButtonElement>('[data-reset]');
-const count = catalog?.querySelector('[data-result-count]');
+const count = catalog?.querySelector<HTMLElement>('[data-result-count]');
 const empty = catalog?.querySelector<HTMLElement>('[data-empty]');
 const jumpHint = catalog?.querySelector<HTMLElement>('[data-jump-hint]');
+const watchHint = catalog?.querySelector<HTMLElement>('[data-watch-hint]');
 const pagination = catalog?.querySelector<HTMLElement>('[data-pagination]');
 
 if (catalog && form && input && list && select && reset && count && empty) {
   const PAGE_SIZE = 20;
   const VIEW_KEY = 'security-note:view-mode';
-  const rows = [...list.querySelectorAll<HTMLElement>('[data-item]')];
+  const indexUrl = catalog.dataset.indexUrl ?? '';
+  const productsUrl = catalog.dataset.productsUrl ?? '/products/';
+  const totalCountFallback = Number.parseInt(catalog.dataset.totalCount ?? '0', 10) || 0;
+
   const facets = [...catalog.querySelectorAll<HTMLButtonElement>('[data-facet]')];
   const quickBtns = [...catalog.querySelectorAll<HTMLButtonElement>('[data-quick]')];
   const viewBtns = [...catalog.querySelectorAll<HTMLButtonElement>('[data-view-btn]')];
   const keys = ['category', 'product', 'exploit', 'fix'] as const;
   const selected = { category: '', product: '', exploit: '', fix: '' };
+
   let criticalOnly = false;
   let unfixedOnly = false;
+  let watchedOnly = false;
   let viewMode: 'list' | 'card' = 'list';
-  let visible: HTMLElement[] = rows;
   let currentPage = 1;
+  let items: AdvisoryIndexItem[] = [];
+  let visibleItems: AdvisoryIndexItem[] = [];
+  let indexLoaded = false;
+
   const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
   const compact = (value: string) => value.replace(/[\s-]/g, '');
+
+  function parseSsrFallback(): AdvisoryIndexItem[] {
+    const domRows = [...list!.querySelectorAll<HTMLElement>('[data-item]')];
+    return domRows.map((el) => {
+      const link = el.querySelector<HTMLAnchorElement>('.feed-title');
+      const cvssVal = Number(el.dataset.cvss ?? -1);
+      const pill = el.querySelector<HTMLElement>('.cvss-pill');
+      const pillClasses = pill ? [...pill.classList].filter((c) => c !== 'cvss-pill').join(' ') : 'muted';
+      const updatedVal = el.querySelector<HTMLElement>('.meta-updated-val')?.textContent?.trim() ?? '';
+      const updatedParts = updatedVal.split(/\s+/);
+      const cveTime = el.querySelector<HTMLElement>('.feed-dates time.mono')?.textContent?.trim() ?? null;
+      const relatedRaw = (el.dataset.relatedCves ?? '').trim();
+      const fixVal = el.dataset.fix ?? 'unknown';
+      const warnLabel = el.querySelector<HTMLElement>('.label-warn')?.textContent?.trim() ?? '';
+      const versionsText = el.querySelector<HTMLElement>('.feed-versions')?.textContent?.replace(/^修正\s+/, '').trim() ?? null;
+      return {
+        id: el.dataset.cve ?? '',
+        title: link?.textContent?.trim() ?? '',
+        product: el.dataset.product ?? '',
+        url: link?.getAttribute('href') ?? '#',
+        state: link?.classList.contains('is-retracted-title') ? 'withdrawn' : 'published',
+        cvss: Number.isFinite(cvssVal) && cvssVal >= 0 ? cvssVal : null,
+        cvssVersion: null,
+        cvssClass: pillClasses || 'muted',
+        exploit: el.dataset.exploit ?? 'unconfirmed',
+        fix: fixVal,
+        fixLabel: warnLabel || (fixVal === 'available' ? '修正版あり' : fixVal === 'withdrawn' ? '撤回' : '未確認'),
+        fixedText: versionsText,
+        relatedCves: relatedRaw ? relatedRaw.split(/\s+/) : [],
+        category: el.dataset.category ?? 'client_other',
+        addedAt: el.dataset.added ?? el.dataset.updated ?? '',
+        updatedAt: el.dataset.updated ?? '',
+        addedDay: el.dataset.addedDay ?? '',
+        updatedDay: el.dataset.updatedDay ?? '',
+        updatedTime: updatedParts[1] ?? null,
+        cvePublishedAt: el.dataset.cvePublished || null,
+        cvePublishedDay: cveTime,
+        demo: el.textContent?.includes('架空データ') ?? false,
+        search: normalize(el.dataset.search ?? ''),
+      };
+    });
+  }
+
+  items = parseSsrFallback();
 
   function jstYmd(dateObj: Date): string {
     const parts = new Intl.DateTimeFormat('ja-JP', {
@@ -42,6 +98,125 @@ if (catalog && form && input && list && select && reset && count && empty) {
     if (persist) {
       try { localStorage.setItem(VIEW_KEY, viewMode); } catch {}
     }
+  }
+
+  function createFeedItemEl(item: AdvisoryIndexItem): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'feed-item';
+    li.dataset.item = '';
+    li.dataset.cve = item.id;
+
+    const main = document.createElement('div');
+    main.className = 'feed-main';
+
+    const titleRow = document.createElement('div');
+    titleRow.className = 'feed-title-row';
+    const a = document.createElement('a');
+    a.className = item.state === 'withdrawn' ? 'feed-title is-retracted-title' : 'feed-title';
+    a.href = item.url;
+    a.textContent = item.title;
+    titleRow.append(a);
+
+    const meta = document.createElement('div');
+    meta.className = 'feed-meta tabular';
+    const cveCode = document.createElement('code');
+    cveCode.className = item.state === 'withdrawn' ? 'feed-cve retracted' : 'feed-cve';
+    cveCode.textContent = item.id;
+    meta.append(cveCode);
+
+    if (item.relatedCves.length > 0) {
+      const rel = document.createElement('span');
+      rel.className = 'feed-related-cves';
+      rel.title = `同一告知・同内容の関連CVE: ${item.relatedCves.join(', ')}`;
+      rel.textContent = `+${item.relatedCves.length} CVE`;
+      meta.append(rel);
+    }
+
+    const prodChip = document.createElement('span');
+    prodChip.className = 'feed-product-chip';
+    prodChip.textContent = item.product;
+    meta.append(prodChip);
+
+    if (item.fixedText) {
+      const vers = document.createElement('span');
+      vers.className = 'feed-versions';
+      vers.textContent = `修正 ${item.fixedText}`;
+      meta.append(vers);
+    }
+
+    if (item.demo) {
+      const demoSpan = document.createElement('span');
+      demoSpan.textContent = '架空データ';
+      meta.append(demoSpan);
+    }
+
+    const dates = document.createElement('div');
+    dates.className = 'feed-dates tabular';
+    if (item.cvePublishedAt && item.cvePublishedDay) {
+      const cveItem = document.createElement('span');
+      cveItem.className = 'meta-date-item';
+      cveItem.append('CVE公開 ');
+      const cveTime = document.createElement('time');
+      cveTime.className = 'mono';
+      cveTime.dateTime = item.cvePublishedAt;
+      cveTime.textContent = item.cvePublishedDay;
+      cveItem.append(cveTime);
+      const sep = document.createElement('span');
+      sep.className = 'meta-sep';
+      sep.setAttribute('aria-hidden', 'true');
+      sep.textContent = '·';
+      dates.append(cveItem, sep);
+    }
+
+    const updItem = document.createElement('span');
+    updItem.className = 'meta-date-item';
+    updItem.append('記事更新 ');
+    const updTime = document.createElement('time');
+    updTime.dateTime = item.updatedAt;
+    const valSpan = document.createElement('span');
+    valSpan.className = 'meta-updated-val';
+    valSpan.textContent = item.updatedTime ? `${item.updatedDay} ${item.updatedTime}` : item.updatedDay;
+    updTime.append(valSpan);
+    if (item.updatedTime) {
+      const tzSpan = document.createElement('span');
+      tzSpan.className = 'meta-tz';
+      tzSpan.textContent = ' JST';
+      updTime.append(tzSpan);
+    }
+    updItem.append(updTime);
+    dates.append(updItem);
+
+    main.append(titleRow, meta, dates);
+
+    const right = document.createElement('div');
+    right.className = 'feed-right';
+    const cvssPill = document.createElement('span');
+    cvssPill.className = `cvss-pill ${item.cvssClass}`;
+    cvssPill.title = item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`;
+    cvssPill.textContent = item.cvss != null ? item.cvss.toFixed(1) : '—';
+    right.append(cvssPill);
+
+    if (item.exploit === 'confirmed') {
+      const kev = document.createElement('span');
+      kev.className = 'label label-kev';
+      kev.textContent = 'KEV';
+      right.append(kev);
+    }
+    if (item.fix === 'withdrawn') {
+      const wd = document.createElement('span');
+      wd.className = 'label';
+      wd.textContent = '撤回';
+      right.append(wd);
+    }
+    if (item.fix === 'unavailable' || item.fix === 'partial') {
+      const warn = document.createElement('span');
+      warn.className = 'label label-warn';
+      warn.textContent = item.fixLabel;
+      right.append(warn);
+    }
+
+    li.append(main, right);
+    return li;
   }
 
   function buildPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
@@ -104,7 +279,50 @@ if (catalog && form && input && list && select && reset && count && empty) {
     pagination.replaceChildren(info, controls);
   }
 
-  function parseTs(value?: string): number | null {
+  function renderWatchHint(watchedList: string[]) {
+    if (!watchHint) return;
+    if (!watchedOnly) {
+      watchHint.hidden = true;
+      watchHint.replaceChildren();
+      return;
+    }
+    watchHint.hidden = false;
+    if (watchedList.length === 0) {
+      const msg = document.createElement('span');
+      msg.textContent = 'マイウォッチ製品がまだ登録されていません。';
+      const link = document.createElement('a');
+      link.className = 'watch-hint-link';
+      link.href = productsUrl;
+      link.textContent = '製品一覧で ☆ ウォッチ登録する →';
+      watchHint.replaceChildren(msg, link);
+      return;
+    }
+    const wrap = document.createElement('div');
+    wrap.className = 'watch-hint-chips';
+    const label = document.createElement('span');
+    label.className = 'watch-hint-label';
+    label.textContent = 'ウォッチ中:';
+    wrap.append(label);
+    for (const prod of watchedList.slice(0, 8)) {
+      const pill = document.createElement('span');
+      pill.className = 'watch-hint-pill';
+      pill.textContent = prod;
+      wrap.append(pill);
+    }
+    if (watchedList.length > 8) {
+      const more = document.createElement('span');
+      more.className = 'watch-hint-pill';
+      more.textContent = `+${watchedList.length - 8}`;
+      wrap.append(more);
+    }
+    const editLink = document.createElement('a');
+    editLink.className = 'watch-hint-link';
+    editLink.href = productsUrl;
+    editLink.textContent = '編集 →';
+    watchHint.replaceChildren(wrap, editLink);
+  }
+
+  function parseTs(value?: string | null): number | null {
     const t = Date.parse(value ?? '');
     return Number.isFinite(t) ? t : null;
   }
@@ -118,95 +336,117 @@ if (catalog && form && input && list && select && reset && count && empty) {
 
   function render(save: boolean) {
     if (!input || !select || !reset || !count || !empty || !list) return;
+    const watchedList = loadWatchedProducts();
+    const watchedSet = new Set(watchedList);
     const query = normalize(input.value);
-    const sorted = [...rows].sort((a, b) => {
-      const updatedOrder = cmpDesc(parseTs(a.dataset.updated), parseTs(b.dataset.updated));
-      const addedOrder = cmpDesc(
-        parseTs(a.dataset.added ?? a.dataset.updated),
-        parseTs(b.dataset.added ?? b.dataset.updated),
-      );
-      const cveOrder = cmpDesc(parseTs(a.dataset.cvePublished), parseTs(b.dataset.cvePublished));
-      const scoreOrder = Number(b.dataset.cvss ?? -1) - Number(a.dataset.cvss ?? -1);
+    const compactQuery = compact(query);
+    const words = query ? query.split(/\s+/) : [];
+    const cveLikeQuery = /^(?:cve)?[\d\s-]+$/.test(query);
+
+    const sorted = [...items].sort((a, b) => {
+      const updatedOrder = cmpDesc(parseTs(a.updatedAt), parseTs(b.updatedAt));
+      const addedOrder = cmpDesc(parseTs(a.addedAt || a.updatedAt), parseTs(b.addedAt || b.updatedAt));
+      const cveOrder = cmpDesc(parseTs(a.cvePublishedAt), parseTs(b.cvePublishedAt));
+      const scoreOrder = (b.cvss ?? -1) - (a.cvss ?? -1);
       if (select.value === 'cvss') return scoreOrder || addedOrder || updatedOrder;
       if (select.value === 'updated') return updatedOrder || addedOrder || scoreOrder;
       if (select.value === 'cve') return cveOrder || addedOrder || updatedOrder;
       return addedOrder || updatedOrder || scoreOrder;
     });
-    list.querySelectorAll('.feed-day-header').forEach((node) => node.remove());
-    list.append(...sorted);
 
-    visible = sorted.filter((row) => {
-      const text = normalize(row.dataset.search ?? '');
-      const cves = `${row.dataset.cve ?? ''} ${row.dataset.relatedCves ?? ''}`.trim().split(/\s+/).map((v) => compact(normalize(v)));
-      const compactQuery = compact(query);
-      const matchesQuery = !query || query.split(/\s+/).every((word) => text.includes(word))
-        || (/^(?:cve)?[\d\s-]+$/.test(query) && cves.some((c) => c.includes(compactQuery)));
-      const matchesFacets = keys.every((key) => !selected[key] || row.dataset[key] === selected[key]);
-      const matchesCrit = !criticalOnly || Number(row.dataset.cvss ?? -1) >= 9.0;
-      const matchesUnfixed = !unfixedOnly || row.dataset.fix !== 'available';
-      return matchesQuery && matchesFacets && matchesCrit && matchesUnfixed;
+    visibleItems = sorted.filter((item) => {
+      const matchesQuery =
+        !query ||
+        words.every((word) => item.search.includes(word)) ||
+        (cveLikeQuery &&
+          [item.id, ...item.relatedCves].some((c) => compact(normalize(c)).includes(compactQuery)));
+      const matchesFacets =
+        (!selected.category || item.category === selected.category) &&
+        (!selected.product || item.product === selected.product) &&
+        (!selected.exploit || item.exploit === selected.exploit) &&
+        (!selected.fix || item.fix === selected.fix);
+      const matchesCrit = !criticalOnly || (item.cvss ?? -1) >= 9.0;
+      const matchesUnfixed = !unfixedOnly || item.fix !== 'available';
+      const matchesWatched = !watchedOnly || watchedSet.has(item.product);
+      return matchesQuery && matchesFacets && matchesCrit && matchesUnfixed && matchesWatched;
     });
 
-    const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
+    const totalAll = indexLoaded ? items.length : Math.max(items.length, totalCountFallback);
+    const totalVisible = visibleItems.length;
+    const totalPages = Math.max(1, Math.ceil(totalVisible / PAGE_SIZE));
     if (currentPage > totalPages) currentPage = totalPages;
     if (currentPage < 1) currentPage = 1;
     const startIdx = (currentPage - 1) * PAGE_SIZE;
-    const endIdx = Math.min(visible.length, startIdx + PAGE_SIZE);
-    const pageRows = visible.slice(startIdx, endIdx);
-    const pageSet = new Set(pageRows);
+    const endIdx = Math.min(totalVisible, startIdx + PAGE_SIZE);
+    const pageItems = visibleItems.slice(startIdx, endIdx);
 
-    for (const row of sorted) {
-      row.hidden = !pageSet.has(row);
-    }
-
-    if ((select.value === 'added' || select.value === 'updated') && pageRows.length > 0) {
-      const dayAttr = select.value === 'updated' ? 'updatedDay' : 'addedDay';
-      const now = new Date();
-      const today = jstYmd(now);
-      const yesterday = jstYmd(new Date(now.getTime() - 86_400_000));
-      const dayCounts = new Map<string, number>();
-      for (const row of pageRows) {
-        const day = row.dataset[dayAttr] ?? '';
+    const frag = document.createDocumentFragment();
+    const showDayHeaders = (select.value === 'added' || select.value === 'updated') && pageItems.length > 0;
+    const now = new Date();
+    const today = showDayHeaders ? jstYmd(now) : '';
+    const yesterday = showDayHeaders ? jstYmd(new Date(now.getTime() - 86_400_000)) : '';
+    const dayCounts = new Map<string, number>();
+    if (showDayHeaders) {
+      for (const item of pageItems) {
+        const day = select.value === 'updated' ? item.updatedDay : item.addedDay;
         if (day) dayCounts.set(day, (dayCounts.get(day) ?? 0) + 1);
       }
-      let prevDay = '';
-      for (const row of pageRows) {
-        const day = row.dataset[dayAttr] ?? '';
+    }
+
+    let prevDay = '';
+    for (const item of pageItems) {
+      if (showDayHeaders) {
+        const day = select.value === 'updated' ? item.updatedDay : item.addedDay;
         if (day && day !== prevDay) {
           prevDay = day;
-          const li = document.createElement('li');
-          li.className = 'feed-day-header tabular';
-          li.setAttribute('aria-hidden', 'true');
-          const label = day === today ? `今日（${day}）` : (day === yesterday ? `昨日（${day}）` : day);
+          const headerLi = document.createElement('li');
+          headerLi.className = 'feed-day-header tabular';
+          headerLi.setAttribute('aria-hidden', 'true');
+          const label = day === today ? `今日（${day}）` : day === yesterday ? `昨日（${day}）` : day;
           const spanLabel = document.createElement('span');
           spanLabel.textContent = label;
           const spanCount = document.createElement('span');
           spanCount.textContent = `${dayCounts.get(day) ?? 0}件`;
-          li.append(spanLabel, spanCount);
-          list.insertBefore(li, row);
+          headerLi.append(spanLabel, spanCount);
+          frag.append(headerLi);
         }
       }
+      frag.append(createFeedItemEl(item));
     }
+    list.replaceChildren(frag);
 
     for (const facet of facets) {
       const key = facet.dataset.facet as keyof typeof selected;
       facet.setAttribute('aria-pressed', String(selected[key] === facet.dataset.value));
     }
-    const isAllQuick = !selected.exploit && !criticalOnly && !unfixedOnly;
+    const isAllQuick = !selected.exploit && !criticalOnly && !unfixedOnly && !watchedOnly;
     for (const btn of quickBtns) {
       const mode = btn.dataset.quick;
-      const pressed = mode === 'all' ? isAllQuick
+      if (mode === 'watched') {
+        btn.textContent = watchedList.length > 0 ? `★ マイウォッチ (${watchedList.length})` : '★ マイウォッチ';
+      }
+      const pressed =
+        mode === 'all' ? isAllQuick
+        : mode === 'watched' ? watchedOnly
         : mode === 'kev' ? selected.exploit === 'confirmed'
         : mode === 'critical' ? criticalOnly
         : mode === 'unfixed' ? unfixedOnly
         : false;
       btn.setAttribute('aria-pressed', String(pressed));
     }
-    count.textContent = visible.length === rows.length ? `${visible.length}件` : `${visible.length} / ${rows.length}件`;
-    empty.hidden = visible.length > 0 || rows.length === 0;
-    reset.hidden = !query && keys.every((key) => !selected[key]) && !criticalOnly && !unfixedOnly && select.value === 'added';
-    if (jumpHint) jumpHint.hidden = !(visible.length === 1 && query);
-    renderPagination(visible.length, startIdx, endIdx, totalPages);
+
+    renderWatchHint(watchedList);
+    count.textContent = totalVisible === totalAll ? `${totalVisible}件` : `${totalVisible} / ${totalAll}件`;
+    empty.hidden = totalVisible > 0 || totalAll === 0 || (watchedOnly && watchedList.length === 0);
+    reset.hidden =
+      !query &&
+      keys.every((key) => !selected[key]) &&
+      !criticalOnly &&
+      !unfixedOnly &&
+      !watchedOnly &&
+      select.value === 'added';
+    if (jumpHint) jumpHint.hidden = !(totalVisible === 1 && query);
+    renderPagination(totalVisible, startIdx, endIdx, totalPages);
 
     if (save) {
       const url = new URL(location.href);
@@ -214,7 +454,16 @@ if (catalog && form && input && list && select && reset && count && empty) {
       const pageParam = currentPage > 1 ? String(currentPage) : '';
       const critParam = criticalOnly ? '1' : '';
       const unfixedParam = unfixedOnly ? '1' : '';
-      for (const [key, value] of Object.entries({ q: input.value.trim(), ...selected, crit: critParam, unfixed: unfixedParam, sort: sortParam, page: pageParam })) {
+      const watchedParam = watchedOnly ? '1' : '';
+      for (const [key, value] of Object.entries({
+        q: input.value.trim(),
+        ...selected,
+        crit: critParam,
+        unfixed: unfixedParam,
+        watched: watchedParam,
+        sort: sortParam,
+        page: pageParam,
+      })) {
         if (value) url.searchParams.set(key, value);
         else url.searchParams.delete(key);
       }
@@ -230,6 +479,7 @@ if (catalog && form && input && list && select && reset && count && empty) {
   if (Number.isFinite(initialPage) && initialPage >= 1) currentPage = initialPage;
   criticalOnly = params.get('crit') === '1';
   unfixedOnly = params.get('unfixed') === '1';
+  watchedOnly = params.get('watched') === '1';
   try {
     const savedView = localStorage.getItem(VIEW_KEY);
     if (savedView === 'card' || savedView === 'list') applyViewMode(savedView, false);
@@ -256,6 +506,9 @@ if (catalog && form && input && list && select && reset && count && empty) {
         selected.fix = '';
         criticalOnly = false;
         unfixedOnly = false;
+        watchedOnly = false;
+      } else if (mode === 'watched') {
+        watchedOnly = !watchedOnly;
       } else if (mode === 'kev') {
         selected.exploit = selected.exploit === 'confirmed' ? '' : 'confirmed';
       } else if (mode === 'critical') {
@@ -292,6 +545,7 @@ if (catalog && form && input && list && select && reset && count && empty) {
     currentPage = 1;
     criticalOnly = false;
     unfixedOnly = false;
+    watchedOnly = false;
     for (const key of keys) selected[key] = '';
     render(true);
     input.focus();
@@ -300,13 +554,27 @@ if (catalog && form && input && list && select && reset && count && empty) {
     event.preventDefault();
     currentPage = 1;
     render(true);
-    if (visible.length === 1 && input.value.trim()) {
-      const match = visible[0].querySelector<HTMLAnchorElement>('.feed-title');
-      if (match) location.assign(match.href);
+    if (visibleItems.length === 1 && input.value.trim()) {
+      location.assign(visibleItems[0].url);
     }
   });
   const panel = catalog.querySelector<HTMLDetailsElement>('.facet-details');
   if (panel && matchMedia('(max-width: 960px)').matches && !location.hash) panel.open = false;
   for (const element of catalog.querySelectorAll<HTMLElement>('[data-enhancement]')) element.hidden = false;
   render(false);
+
+  if (indexUrl) {
+    fetch(indexUrl, { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: AdvisoryIndexItem[] | null) => {
+        if (Array.isArray(data) && data.length > 0) {
+          items = data;
+          indexLoaded = true;
+          render(false);
+        }
+      })
+      .catch(() => {
+        // Keep SSR initial page fallback
+      });
+  }
 }

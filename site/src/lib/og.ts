@@ -1,8 +1,16 @@
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Resvg } from '@resvg/resvg-js';
 import satori from 'satori';
 import { siteName } from './presentation';
+
+const OG_CACHE_VERSION = 'v1';
+const OG_CACHE_DIR = process.env.OG_CACHE_DIR
+  ? resolve(process.env.OG_CACHE_DIR)
+  : resolve(process.cwd(), '.og-cache');
+const OG_CACHE_ENABLED = process.env.OG_CACHE_DISABLED !== '1';
+let ogCacheDirReady = false;
 
 const fontsDir = resolve(process.cwd(), 'src/assets/fonts');
 const fontJpRegular = readFileSync(resolve(fontsDir, 'NotoSansJP-Regular.otf'));
@@ -150,6 +158,37 @@ async function renderPng(tree: unknown): Promise<Uint8Array> {
   return resvg.render().asPng();
 }
 
+async function renderCachedPng(cacheKeyPayload: unknown, buildTree: () => unknown): Promise<Uint8Array> {
+  if (!OG_CACHE_ENABLED) {
+    return renderPng(buildTree());
+  }
+  const hash = createHash('sha256')
+    .update(JSON.stringify({ v: OG_CACHE_VERSION, siteName, payload: cacheKeyPayload }))
+    .digest('hex')
+    .slice(0, 24);
+  const targetPath = resolve(OG_CACHE_DIR, `${hash}.png`);
+  if (existsSync(targetPath)) {
+    try {
+      return new Uint8Array(readFileSync(targetPath));
+    } catch {
+      // Fall through to re-render if cache read fails
+    }
+  }
+  const png = await renderPng(buildTree());
+  try {
+    if (!ogCacheDirReady) {
+      mkdirSync(OG_CACHE_DIR, { recursive: true });
+      ogCacheDirReady = true;
+    }
+    const tmpPath = `${targetPath}.${process.pid}.${Math.random().toString(36).slice(2, 8)}.tmp`;
+    writeFileSync(tmpPath, png);
+    renameSync(tmpPath, targetPath);
+  } catch {
+    // Non-fatal in read-only build environments
+  }
+  return png;
+}
+
 export async function renderArticleOgPng(input: {
   id: string;
   title: string;
@@ -158,12 +197,13 @@ export async function renderArticleOgPng(input: {
   cvss: number | null;
   cvssVersion: string | null;
 }): Promise<Uint8Array> {
-  const { text: titleText, fontSize: titleSize } = fitTitle(input.title);
-  const scoreText = input.cvss != null ? input.cvss.toFixed(1) : '未評価';
-  const scoreLabel = input.cvssVersion ? `CVSS ${input.cvssVersion}` : 'CVSS スコア';
-  const longProduct = input.product.length > 16;
+  return renderCachedPng({ kind: 'article', ...input }, () => {
+    const { text: titleText, fontSize: titleSize } = fitTitle(input.title);
+    const scoreText = input.cvss != null ? input.cvss.toFixed(1) : '未評価';
+    const scoreLabel = input.cvssVersion ? `CVSS ${input.cvssVersion}` : 'CVSS スコア';
+    const longProduct = input.product.length > 16;
 
-  const tree = {
+    return {
     type: 'div',
     props: {
       style: {
@@ -300,13 +340,12 @@ export async function renderArticleOgPng(input: {
         },
       ],
     },
-  };
-
-  return renderPng(tree);
+    };
+  });
 }
 
 export async function renderDefaultOgPng(): Promise<Uint8Array> {
-  const tree = {
+  return renderCachedPng({ kind: 'default' }, () => ({
     type: 'div',
     props: {
       style: {
@@ -406,7 +445,5 @@ export async function renderDefaultOgPng(): Promise<Uint8Array> {
         },
       ],
     },
-  };
-
-  return renderPng(tree);
+  }));
 }

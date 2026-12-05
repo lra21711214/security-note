@@ -65,6 +65,7 @@ const recentUpdates = hasFollowUps
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
       .slice(0, 5);
 const homeDescription = '脆弱性の影響範囲、修正版、確認・対策手順を日本語で確認できます。';
+const initialRows = rows.slice(0, 20);
 const homeUrl = Astro.site ? new URL(sitePath(), Astro.site).href : null;
 const jsonLd = homeUrl ? {
   '@context': 'https://schema.org',
@@ -90,7 +91,7 @@ const jsonLd = homeUrl ? {
 } : null;
 ---
 <Page title="脆弱性一覧" description={homeDescription} path={sitePath()} noindex={preview} activeNav="index" jsonLd={jsonLd}>
-  <div class="index-layout" data-catalog>
+  <div class="index-layout" data-catalog data-index-url={sitePath('advisories-index.json')} data-products-url={sitePath('products/')} data-total-count={rows.length}>
     <aside class="facet-rail" aria-label="絞り込み">
       <div class="rail-card rail-filters">
         <details class="facet-details" id="products" open>
@@ -224,10 +225,12 @@ const jsonLd = homeUrl ? {
         </div>
         <div class="feed-quickbar tabular" data-enhancement hidden>
           <button type="button" class="quick-chip" data-quick="all" aria-pressed="true">すべて</button>
+          <button type="button" class="quick-chip quick-chip-watch" data-quick="watched" aria-pressed="false">★ マイウォッチ</button>
           <button type="button" class="quick-chip quick-chip-kev" data-quick="kev" aria-pressed="false">KEV 悪用確認</button>
           <button type="button" class="quick-chip quick-chip-crit" data-quick="critical" aria-pressed="false">緊急 9.0+</button>
           <button type="button" class="quick-chip quick-chip-warn" data-quick="unfixed" aria-pressed="false">未修正・要確認</button>
         </div>
+        <div class="watch-hint" data-watch-hint hidden></div>
         <div class="search-jump-hint" data-jump-hint hidden>
           <kbd class="mono">Enter</kbd> で開く
         </div>
@@ -235,7 +238,7 @@ const jsonLd = homeUrl ? {
         {rows.length > 0 && preview && <p class="feed-message">試作用のデータです。実際の対策には利用できません。</p>}
         <p class="empty-feed" data-empty hidden>該当なし</p>
         <ul class="advisory-feed" data-feed data-view="list">
-          {rows.map(({ item, addedAt, category, aliases, exploit, fix, fixedText }) => (
+          {initialRows.map(({ item, addedAt, category, aliases, exploit, fix, fixedText }) => (
             <li class="feed-item" data-item data-cve={item.id} data-related-cves={(item.relatedCves ?? []).join(' ')} data-category={category.id} data-product={item.product} data-fix={fix} data-exploit={exploit}
                 data-search={`${item.id} ${(item.relatedCves ?? []).join(' ')} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-added-day={displayDate(addedAt)} data-updated-day={displayDate(item.updatedAt)} data-cve-published={item.cvePublishedAt ?? ''} data-cvss={item.cvss ?? -1}>
               <div class="feed-main">

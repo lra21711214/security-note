@@ -65,6 +65,15 @@ assert(robotsTxt.includes('User-agent: *'), 'Invalid robots.txt');
 if (siteNoindex) assert(robotsTxt.includes('Disallow: /'), 'noindex build must disallow in robots.txt');
 const rssXml = read('rss.xml');
 assert(rssXml.includes('<rss version="2.0"'), 'Invalid rss.xml');
+const kevRssXml = read('kev/rss.xml');
+assert(kevRssXml.includes('<rss version="2.0"'), 'Invalid kev/rss.xml');
+for (const { slug } of listedProducts.values()) {
+  const prodRss = read(`products/${slug}/rss.xml`);
+  assert(prodRss.includes('<rss version="2.0"'), `Invalid products/${slug}/rss.xml`);
+}
+const indexJson = JSON.parse(read('advisories-index.json'));
+const listedCount = advisories.filter((item) => item.listed).length;
+assert(Array.isArray(indexJson) && indexJson.length === listedCount, 'Invalid advisories-index.json count');
 
 // SEO-07: Verify non-empty unique <title>, non-empty <meta name="description">, OGP, and canonical on all main HTML pages
 const seenTitles = new Map();

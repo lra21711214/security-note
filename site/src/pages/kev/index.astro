@@ -70,7 +70,7 @@ const jsonLd = canonicalUrl ? {
   ],
 } : null;
 ---
-<Page title="悪用確認済みの脆弱性（CISA KEV）一覧" description={description} path={pagePath} noindex={preview} activeNav="kev" jsonLd={jsonLd}>
+<Page title="悪用確認済みの脆弱性（CISA KEV）一覧" description={description} path={pagePath} noindex={preview} activeNav="kev" jsonLd={jsonLd} extraRss={{ title: `${siteName} — CISA KEV RSS`, href: sitePath('kev/rss.xml') }}>
   <nav class="breadcrumb" aria-label="パンくず">
     <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
     <span>悪用確認済み（CISA KEV）</span>
@@ -82,6 +82,7 @@ const jsonLd = canonicalUrl ? {
         <h1 id="kev-heading" class="tabular">悪用確認済み（CISA KEV）<span class="collection-count" data-collection-count>{rows.length}件</span></h1>
       </div>
       <div class="feed-toolbar-right">
+        <a class="rss-pill" href={sitePath('kev/rss.xml')} title="CISA KEV 専用 RSS フィード">RSS</a>
         {unfixedCount > 0 && (
           <button type="button" class="collection-toggle" data-unfixed-toggle aria-pressed="false" hidden>
             未修正ありのみ（{unfixedCount}）

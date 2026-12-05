@@ -3,7 +3,7 @@ import '../styles/site.css';
 import { gaMeasurementId, googleSiteVerification, isSiteBeta, issueBaseUrl, siteName } from '../lib/presentation';
 import { sitePath } from '../lib/urls';
 
-const { title, description, path, noindex = false, activeNav = '', jsonLd = null, ogType = 'website', ogImage = sitePath('og/default.png') } = Astro.props;
+const { title, description, path, noindex = false, activeNav = '', jsonLd = null, ogType = 'website', ogImage = sitePath('og/default.png'), extraRss = null } = Astro.props;
 const canonical = path && Astro.site ? new URL(path, Astro.site) : null;
 const ogImageUrl = ogImage && Astro.site ? new URL(ogImage, Astro.site) : null;
 const issueBase = issueBaseUrl();
@@ -23,6 +23,7 @@ const fullTitle = `${title} | ${siteName}`;
     <meta name="description" content={description} />
     <link rel="icon" type="image/svg+xml" href={sitePath('favicon.svg')} />
     <link rel="alternate" type="application/rss+xml" title={`${siteName} RSS`} href={sitePath('rss.xml')} />
+    {extraRss && <link rel="alternate" type="application/rss+xml" title={extraRss.title} href={extraRss.href} />}
     {canonical && <link rel="canonical" href={canonical} />}
     {googleVerification && <meta name="google-site-verification" content={googleVerification} />}
     {hideFromSearch && <meta name="robots" content="noindex" />}

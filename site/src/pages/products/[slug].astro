@@ -56,7 +56,9 @@ const unfixedCount = rows.filter(({ fix }) => fix === 'unavailable' || fix === '
 const latestAt = items.length
   ? [...items].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))[0].updatedAt
   : null;
+const slug = productSlug(productName);
 const pagePath = productPath(productName);
+const rssPath = sitePath(`products/${slug}/rss.xml`);
 const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
 const description = `${productName} に関する脆弱性（CVE）${rows.length}件${kevCount > 0 ? `（悪用確認済み ${kevCount}件）` : ''}の影響範囲・修正版・確認手順を日本語でまとめています。`;
 const jsonLd = canonicalUrl ? {
@@ -95,7 +97,7 @@ const jsonLd = canonicalUrl ? {
   ],
 } : null;
 ---
-<Page title={`${productName} の脆弱性一覧`} description={description} path={pagePath} noindex={preview} activeNav="products" jsonLd={jsonLd}>
+<Page title={`${productName} の脆弱性一覧`} description={description} path={pagePath} noindex={preview} activeNav="products" jsonLd={jsonLd} extraRss={{ title: `${siteName} — ${productName} RSS`, href: rssPath }}>
   <nav class="breadcrumb" aria-label="パンくず">
     <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
     <a href={sitePath('products/')}>製品</a><span aria-hidden="true">/</span>
@@ -107,16 +109,27 @@ const jsonLd = canonicalUrl ? {
       <div class="feed-toolbar-left">
         <h1 id="product-heading" class="tabular">{productName} の脆弱性<span class="collection-count" data-product-feed-count>{rows.length}件</span></h1>
       </div>
-      {rows.length > 1 && (
-        <div class="feed-toolbar-right">
-          {kevCount > 0 && (
-            <button type="button" class="collection-toggle" data-kev-toggle aria-pressed="false" hidden>
-              KEV のみ（{kevCount}）
-            </button>
-          )}
+      <div class="feed-toolbar-right">
+        <button
+          type="button"
+          class="watch-btn"
+          data-watch-toggle={productName}
+          aria-pressed="false"
+          title={`${productName} をマイウォッチに追加`}
+        >
+          <span class="watch-star" aria-hidden="true">☆</span>
+          <span class="watch-label">ウォッチ</span>
+        </button>
+        <a class="rss-pill" href={rssPath} title={`${productName} 専用 RSS フィード`}>RSS</a>
+        {rows.length > 1 && kevCount > 0 && (
+          <button type="button" class="collection-toggle" data-kev-toggle aria-pressed="false" hidden>
+            KEV のみ（{kevCount}）
+          </button>
+        )}
+        {rows.length > 1 && (
           <input class="toolbar-search" type="search" data-product-feed-search aria-label={`${productName} のCVEを絞り込み`} placeholder="CVE・キーワードで絞り込み" autocomplete="off" />
-        </div>
-      )}
+        )}
+      </div>
     </div>
 
     <div class="collection-intro tabular">
@@ -171,12 +184,33 @@ const jsonLd = canonicalUrl ? {
 </Page>
 
 <script>
+  import { loadWatchedProducts, toggleWatchedProduct } from '../../lib/watchlist';
+
   const root = document.querySelector<HTMLElement>('[data-product-feed]');
   const search = root?.querySelector<HTMLInputElement>('[data-product-feed-search]');
   const kevBtn = root?.querySelector<HTMLButtonElement>('[data-kev-toggle]');
+  const watchBtn = root?.querySelector<HTMLButtonElement>('[data-watch-toggle]');
   const rows = [...(root?.querySelectorAll<HTMLElement>('[data-product-feed-row]') ?? [])];
   const count = root?.querySelector<HTMLElement>('[data-product-feed-count]');
   const empty = root?.querySelector<HTMLElement>('[data-product-feed-empty]');
+
+  if (watchBtn) {
+    const productName = watchBtn.dataset.watchToggle ?? '';
+    const syncWatch = (active: boolean) => {
+      watchBtn.setAttribute('aria-pressed', String(active));
+      watchBtn.title = active ? `${productName} をマイウォッチから解除` : `${productName} をマイウォッチに追加`;
+      const star = watchBtn.querySelector('.watch-star');
+      const label = watchBtn.querySelector('.watch-label');
+      if (star) star.textContent = active ? '★' : '☆';
+      if (label) label.textContent = active ? 'ウォッチ中' : 'ウォッチ';
+    };
+    syncWatch(loadWatchedProducts().includes(productName));
+    watchBtn.addEventListener('click', () => {
+      if (!productName) return;
+      const res = toggleWatchedProduct(productName);
+      syncWatch(res.watched);
+    });
+  }
 
   let onlyKev = false;
   function applyFilter() {
