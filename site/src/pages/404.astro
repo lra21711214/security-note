@@ -1,7 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import { loadCatalog } from '../lib/catalog.mjs';
-import { displayDate, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus } from '../lib/presentation';
+import { cvssSeverityClass, displayDate, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus } from '../lib/presentation';
 import { advisoryPath, productPath, sitePath } from '../lib/urls';
 
 const recent = loadCatalog()
@@ -94,7 +94,7 @@ const recent = loadCatalog()
                 </div>
               </div>
               <div class="feed-right">
-                <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+                <span class:list={['cvss-pill', cvssSeverityClass(item.cvss)]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
                   {item.cvss?.toFixed(1) ?? '—'}
                 </span>
                 {exploit === 'confirmed' && <span class="label label-kev">KEV</span>}

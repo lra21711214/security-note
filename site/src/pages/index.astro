@@ -1,7 +1,7 @@
 ---
 import Page from '../layouts/Page.astro';
 import { loadCatalog } from '../lib/catalog.mjs';
-import { displayDate, displayDateTime, displayTime, exploitLabels, exploitStatus, fixedSummary, fixLabels, fixStatus, shortDate, siteName } from '../lib/presentation';
+import { cvssSeverityClass, displayDate, displayDateTime, displayTime, exploitLabels, exploitStatus, fixedSummary, fixLabels, fixStatus, shortDate, siteName } from '../lib/presentation';
 import { CATEGORY_LABELS, CATEGORY_ORDER, classifyCategory, searchAliasesFor } from '../lib/taxonomy';
 import { advisoryPath, sitePath } from '../lib/urls';
 
@@ -212,7 +212,21 @@ const jsonLd = homeUrl ? {
               <option value="updated">記事更新順</option>
               <option value="cvss">CVSS順</option>
             </select>
+            <div class="view-toggle" role="group" aria-label="表示形式">
+              <button type="button" class="view-btn" data-view-btn="list" aria-pressed="true" title="リスト表示">
+                <span aria-hidden="true">☰</span>リスト
+              </button>
+              <button type="button" class="view-btn" data-view-btn="card" aria-pressed="false" title="カード表示">
+                <span aria-hidden="true">⊞</span>カード
+              </button>
+            </div>
           </div>
+        </div>
+        <div class="feed-quickbar tabular" data-enhancement hidden>
+          <button type="button" class="quick-chip" data-quick="all" aria-pressed="true">すべて</button>
+          <button type="button" class="quick-chip quick-chip-kev" data-quick="kev" aria-pressed="false">KEV 悪用確認</button>
+          <button type="button" class="quick-chip quick-chip-crit" data-quick="critical" aria-pressed="false">緊急 9.0+</button>
+          <button type="button" class="quick-chip quick-chip-warn" data-quick="unfixed" aria-pressed="false">未修正・要確認</button>
         </div>
         <div class="search-jump-hint" data-jump-hint hidden>
           <kbd class="mono">Enter</kbd> で開く
@@ -220,17 +234,18 @@ const jsonLd = homeUrl ? {
         {rows.length === 0 && <p class="feed-message">公開済みのアドバイザリはありません。</p>}
         {rows.length > 0 && preview && <p class="feed-message">試作用のデータです。実際の対策には利用できません。</p>}
         <p class="empty-feed" data-empty hidden>該当なし</p>
-        <ul class="advisory-feed" data-feed>
+        <ul class="advisory-feed" data-feed data-view="list">
           {rows.map(({ item, addedAt, category, aliases, exploit, fix, fixedText }) => (
-            <li class="feed-item" data-item data-cve={item.id} data-category={category.id} data-product={item.product} data-fix={fix} data-exploit={exploit}
-                data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-cve-published={item.cvePublishedAt ?? ''} data-cvss={item.cvss ?? -1}>
-              <div>
+            <li class="feed-item" data-item data-cve={item.id} data-related-cves={(item.relatedCves ?? []).join(' ')} data-category={category.id} data-product={item.product} data-fix={fix} data-exploit={exploit}
+                data-search={`${item.id} ${(item.relatedCves ?? []).join(' ')} ${item.product} ${item.title} ${item.summary} ${aliases}`} data-updated={item.updatedAt} data-added={addedAt} data-added-day={displayDate(addedAt)} data-updated-day={displayDate(item.updatedAt)} data-cve-published={item.cvePublishedAt ?? ''} data-cvss={item.cvss ?? -1}>
+              <div class="feed-main">
                 <div class="feed-title-row">
                   <a class:list={['feed-title', { 'is-retracted-title': item.state === 'withdrawn' }]} href={advisoryPath(item.id)}>{item.title}</a>
                 </div>
                 <div class="feed-meta tabular">
                   <code class:list={['feed-cve', { retracted: item.state === 'withdrawn' }]}>{item.id}</code>
-                  <span>{item.product}</span>
+                  {item.relatedCves?.length > 0 && <span class="feed-related-cves" title={`同一告知・同内容の関連CVE: ${item.relatedCves.join(', ')}`}>+{item.relatedCves.length} CVE</span>}
+                  <span class="feed-product-chip">{item.product}</span>
                   {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
                   {item.demo && <span>架空データ</span>}
                 </div>
@@ -245,7 +260,7 @@ const jsonLd = homeUrl ? {
                 </div>
               </div>
               <div class="feed-right">
-                <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+                <span class:list={['cvss-pill', cvssSeverityClass(item.cvss)]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
                   {item.cvss?.toFixed(1) ?? '—'}
                 </span>
                 {exploit === 'confirmed' && <span class="label label-kev">KEV</span>}

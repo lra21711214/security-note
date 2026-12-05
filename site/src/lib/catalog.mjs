@@ -85,6 +85,9 @@ function validateDistributionArticle(article, name, demo) {
   if (guideRoutes.some((guide) => guide?.distributionIds.some((id) => !routes.has(id)))) {
     throw new Error(`${name}: guide refers to an unknown distribution ID`);
   }
+  if (article.relatedCves?.includes(article.id)) {
+    throw new Error(`${name}: relatedCves must not include the primary id`);
+  }
   if (article.publishedAt && Date.parse(article.publishedAt) > Date.parse(article.updatedAt)) {
     throw new Error(`${name}: update date precedes publication`);
   }

@@ -6,6 +6,12 @@
   "properties": {
     "schemaVersion": { "const": 2 },
     "id": { "type": "string", "pattern": "^(CVE|DEMO)-[0-9]{4}-[0-9]{4,}$" },
+    "relatedCves": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^CVE-[0-9]{4}-[0-9]{4,}$" }
+    },
     "title": { "$ref": "#/definitions/text" },
     "product": { "$ref": "#/definitions/text" },
     "state": { "enum": ["active", "corrected", "withdrawn"] },

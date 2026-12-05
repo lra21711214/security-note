@@ -11,14 +11,38 @@ const pagination = catalog?.querySelector<HTMLElement>('[data-pagination]');
 
 if (catalog && form && input && list && select && reset && count && empty) {
   const PAGE_SIZE = 20;
+  const VIEW_KEY = 'security-note:view-mode';
   const rows = [...list.querySelectorAll<HTMLElement>('[data-item]')];
   const facets = [...catalog.querySelectorAll<HTMLButtonElement>('[data-facet]')];
+  const quickBtns = [...catalog.querySelectorAll<HTMLButtonElement>('[data-quick]')];
+  const viewBtns = [...catalog.querySelectorAll<HTMLButtonElement>('[data-view-btn]')];
   const keys = ['category', 'product', 'exploit', 'fix'] as const;
   const selected = { category: '', product: '', exploit: '', fix: '' };
+  let criticalOnly = false;
+  let unfixedOnly = false;
+  let viewMode: 'list' | 'card' = 'list';
   let visible: HTMLElement[] = rows;
   let currentPage = 1;
   const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
   const compact = (value: string) => value.replace(/[\s-]/g, '');
+
+  function jstYmd(dateObj: Date): string {
+    const parts = new Intl.DateTimeFormat('ja-JP', {
+      timeZone: 'Asia/Tokyo', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(dateObj);
+    return parts.filter(({ type }) => type !== 'literal').map(({ value }) => value).join('-');
+  }
+
+  function applyViewMode(next: 'list' | 'card', persist: boolean) {
+    viewMode = next;
+    if (list) list.dataset.view = viewMode;
+    for (const btn of viewBtns) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.viewBtn === viewMode));
+    }
+    if (persist) {
+      try { localStorage.setItem(VIEW_KEY, viewMode); } catch {}
+    }
+  }
 
   function buildPageNumbers(current: number, total: number): (number | 'ellipsis')[] {
     if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
@@ -108,15 +132,19 @@ if (catalog && form && input && list && select && reset && count && empty) {
       if (select.value === 'cve') return cveOrder || addedOrder || updatedOrder;
       return addedOrder || updatedOrder || scoreOrder;
     });
+    list.querySelectorAll('.feed-day-header').forEach((node) => node.remove());
     list.append(...sorted);
 
     visible = sorted.filter((row) => {
       const text = normalize(row.dataset.search ?? '');
-      const cve = compact(normalize(row.dataset.cve ?? ''));
+      const cves = `${row.dataset.cve ?? ''} ${row.dataset.relatedCves ?? ''}`.trim().split(/\s+/).map((v) => compact(normalize(v)));
+      const compactQuery = compact(query);
       const matchesQuery = !query || query.split(/\s+/).every((word) => text.includes(word))
-        || (/^(?:cve)?[\d\s-]+$/.test(query) && cve.includes(compact(query)));
+        || (/^(?:cve)?[\d\s-]+$/.test(query) && cves.some((c) => c.includes(compactQuery)));
       const matchesFacets = keys.every((key) => !selected[key] || row.dataset[key] === selected[key]);
-      return matchesQuery && matchesFacets;
+      const matchesCrit = !criticalOnly || Number(row.dataset.cvss ?? -1) >= 9.0;
+      const matchesUnfixed = !unfixedOnly || row.dataset.fix !== 'available';
+      return matchesQuery && matchesFacets && matchesCrit && matchesUnfixed;
     });
 
     const totalPages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
@@ -124,19 +152,59 @@ if (catalog && form && input && list && select && reset && count && empty) {
     if (currentPage < 1) currentPage = 1;
     const startIdx = (currentPage - 1) * PAGE_SIZE;
     const endIdx = Math.min(visible.length, startIdx + PAGE_SIZE);
-    const pageSet = new Set(visible.slice(startIdx, endIdx));
+    const pageRows = visible.slice(startIdx, endIdx);
+    const pageSet = new Set(pageRows);
 
     for (const row of sorted) {
       row.hidden = !pageSet.has(row);
+    }
+
+    if ((select.value === 'added' || select.value === 'updated') && pageRows.length > 0) {
+      const dayAttr = select.value === 'updated' ? 'updatedDay' : 'addedDay';
+      const now = new Date();
+      const today = jstYmd(now);
+      const yesterday = jstYmd(new Date(now.getTime() - 86_400_000));
+      const dayCounts = new Map<string, number>();
+      for (const row of pageRows) {
+        const day = row.dataset[dayAttr] ?? '';
+        if (day) dayCounts.set(day, (dayCounts.get(day) ?? 0) + 1);
+      }
+      let prevDay = '';
+      for (const row of pageRows) {
+        const day = row.dataset[dayAttr] ?? '';
+        if (day && day !== prevDay) {
+          prevDay = day;
+          const li = document.createElement('li');
+          li.className = 'feed-day-header tabular';
+          li.setAttribute('aria-hidden', 'true');
+          const label = day === today ? `今日（${day}）` : (day === yesterday ? `昨日（${day}）` : day);
+          const spanLabel = document.createElement('span');
+          spanLabel.textContent = label;
+          const spanCount = document.createElement('span');
+          spanCount.textContent = `${dayCounts.get(day) ?? 0}件`;
+          li.append(spanLabel, spanCount);
+          list.insertBefore(li, row);
+        }
+      }
     }
 
     for (const facet of facets) {
       const key = facet.dataset.facet as keyof typeof selected;
       facet.setAttribute('aria-pressed', String(selected[key] === facet.dataset.value));
     }
+    const isAllQuick = !selected.exploit && !criticalOnly && !unfixedOnly;
+    for (const btn of quickBtns) {
+      const mode = btn.dataset.quick;
+      const pressed = mode === 'all' ? isAllQuick
+        : mode === 'kev' ? selected.exploit === 'confirmed'
+        : mode === 'critical' ? criticalOnly
+        : mode === 'unfixed' ? unfixedOnly
+        : false;
+      btn.setAttribute('aria-pressed', String(pressed));
+    }
     count.textContent = visible.length === rows.length ? `${visible.length}件` : `${visible.length} / ${rows.length}件`;
     empty.hidden = visible.length > 0 || rows.length === 0;
-    reset.hidden = !query && keys.every((key) => !selected[key]) && select.value === 'added';
+    reset.hidden = !query && keys.every((key) => !selected[key]) && !criticalOnly && !unfixedOnly && select.value === 'added';
     if (jumpHint) jumpHint.hidden = !(visible.length === 1 && query);
     renderPagination(visible.length, startIdx, endIdx, totalPages);
 
@@ -144,7 +212,9 @@ if (catalog && form && input && list && select && reset && count && empty) {
       const url = new URL(location.href);
       const sortParam = select.value === 'added' ? '' : select.value;
       const pageParam = currentPage > 1 ? String(currentPage) : '';
-      for (const [key, value] of Object.entries({ q: input.value.trim(), ...selected, sort: sortParam, page: pageParam })) {
+      const critParam = criticalOnly ? '1' : '';
+      const unfixedParam = unfixedOnly ? '1' : '';
+      for (const [key, value] of Object.entries({ q: input.value.trim(), ...selected, crit: critParam, unfixed: unfixedParam, sort: sortParam, page: pageParam })) {
         if (value) url.searchParams.set(key, value);
         else url.searchParams.delete(key);
       }
@@ -158,6 +228,12 @@ if (catalog && form && input && list && select && reset && count && empty) {
   select.value = initialSort === 'cvss' || initialSort === 'updated' || initialSort === 'cve' ? initialSort : 'added';
   const initialPage = Number.parseInt(params.get('page') ?? '1', 10);
   if (Number.isFinite(initialPage) && initialPage >= 1) currentPage = initialPage;
+  criticalOnly = params.get('crit') === '1';
+  unfixedOnly = params.get('unfixed') === '1';
+  try {
+    const savedView = localStorage.getItem(VIEW_KEY);
+    if (savedView === 'card' || savedView === 'list') applyViewMode(savedView, false);
+  } catch {}
   for (const key of keys) {
     const value = params.get(key);
     if (value) {
@@ -166,11 +242,38 @@ if (catalog && form && input && list && select && reset && count && empty) {
       }
     }
   }
+  for (const btn of viewBtns) {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.viewBtn === 'card' ? 'card' : 'list';
+      applyViewMode(next, true);
+    });
+  }
+  for (const btn of quickBtns) {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.quick;
+      if (mode === 'all') {
+        selected.exploit = '';
+        selected.fix = '';
+        criticalOnly = false;
+        unfixedOnly = false;
+      } else if (mode === 'kev') {
+        selected.exploit = selected.exploit === 'confirmed' ? '' : 'confirmed';
+      } else if (mode === 'critical') {
+        criticalOnly = !criticalOnly;
+      } else if (mode === 'unfixed') {
+        unfixedOnly = !unfixedOnly;
+        if (unfixedOnly) selected.fix = '';
+      }
+      currentPage = 1;
+      render(true);
+    });
+  }
   for (const button of facets) {
     button.disabled = false;
     button.addEventListener('click', () => {
       const key = button.dataset.facet as keyof typeof selected;
       selected[key] = button.dataset.value ?? '';
+      if (key === 'fix' && selected.fix) unfixedOnly = false;
       currentPage = 1;
       render(true);
     });
@@ -187,6 +290,8 @@ if (catalog && form && input && list && select && reset && count && empty) {
     input.value = '';
     select.value = 'added';
     currentPage = 1;
+    criticalOnly = false;
+    unfixedOnly = false;
     for (const key of keys) selected[key] = '';
     render(true);
     input.focus();

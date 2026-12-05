@@ -93,6 +93,7 @@ if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
         <header class="article-header">
           <div class="hero-meta">
             <code class="hero-cve">{item.id}</code>
+            {item.relatedCves?.length > 0 && <span class="label" title={`同一告知・同内容の関連CVE: ${item.relatedCves.join(', ')}`}>+{item.relatedCves.length} CVE</span>}
             <span class:list={['label', { 'label-fix': fix === 'available' }]}>{fixLabels[fix]}</span>
             <span>CVSS{item.cvssVersion && ` ${item.cvssVersion}`}: <strong class="hero-score">{score}</strong></span>
             <span class="hero-sep" aria-hidden="true">·</span><span>悪用: {exploitLabels[exploit]}</span>
@@ -108,6 +109,18 @@ if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
           </div>
           <h1>{item.title}</h1>
           <p class="article-lead"><ArticleText text={item.summary} /></p>
+          {item.relatedCves?.length > 0 && (
+            <p class="related-cves-note">
+              同一の公式告知で同内容として公開されている関連 CVE：
+              {item.relatedCves.map((cve: string, idx: number) => (
+                <>
+                  {idx > 0 && '、'}
+                  <a class="mono" href={`https://www.cve.org/CVERecord?id=${encodeURIComponent(cve)}`} target="_blank" rel="noopener noreferrer">{cve}</a>
+                </>
+              ))}
+              （影響範囲・修正版は本記事と共通）
+            </p>
+          )}
           <aside class="ai-disclosure" aria-label="記事の作成方法と免責">
             <p>
               本記事は公開されている公式一次情報をもとに、AI による日本語要約および自動検証を経て作成しています（<a href={sitePath('about/')}>作成・検証方針</a>）。最終的な影響範囲の確認や対応判断の際は、必ず末尾の「<a href={isV2 ? '#sec-sources' : '#sources'}>一次情報・出典</a>」にある公式告知もあわせてご確認ください。
@@ -174,6 +187,16 @@ if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
           <section class="aside-section" aria-label="基本情報">
             <dl class="meta-dl tabular">
               <div class="meta-dl-row"><dt>CVE</dt><dd class="mono">{item.id}</dd></div>
+              {item.relatedCves?.length > 0 && (
+                <div class="meta-dl-row meta-dl-row-top">
+                  <dt>関連CVE</dt>
+                  <dd class="mono aside-related-cves">
+                    {item.relatedCves.map((cve: string) => (
+                      <a href={`https://www.cve.org/CVERecord?id=${encodeURIComponent(cve)}`} target="_blank" rel="noopener noreferrer">{cve}</a>
+                    ))}
+                  </dd>
+                </div>
+              )}
               <div class="meta-dl-row"><dt>分野</dt><dd><a href={`${sitePath()}?category=${encodeURIComponent(category.id)}`}>{category.label}</a></dd></div>
               <div class="meta-dl-row"><dt>製品</dt><dd><a href={productHref}>{item.product}</a></dd></div>
               <div class="meta-dl-row"><dt>CVSS</dt><dd class="mono">{score}{item.cvssVersion && ` (${item.cvssVersion})`}</dd></div>

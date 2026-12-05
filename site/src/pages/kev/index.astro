@@ -1,7 +1,7 @@
 ---
 import Page from '../../layouts/Page.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
-import { displayDate, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { cvssSeverityClass, displayDate, displayTime, exploitStatus, fixedSummary, fixLabels, fixStatus, siteName } from '../../lib/presentation';
 import { classifyCategory, searchAliasesFor } from '../../lib/taxonomy';
 import { advisoryPath, productPath, sitePath } from '../../lib/urls';
 
@@ -106,7 +106,7 @@ const jsonLd = canonicalUrl ? {
           class="feed-item"
           data-collection-row
           data-unfixed={fix === 'unavailable' || fix === 'partial' ? '1' : '0'}
-          data-search={`${item.id} ${item.product} ${item.title} ${item.summary} ${aliases}`}
+          data-search={`${item.id} ${(item.relatedCves ?? []).join(' ')} ${item.product} ${item.title} ${item.summary} ${aliases}`}
         >
           <div>
             <div class="feed-title-row">
@@ -114,6 +114,7 @@ const jsonLd = canonicalUrl ? {
             </div>
             <div class="feed-meta tabular">
               <code class="feed-cve">{item.id}</code>
+              {item.relatedCves?.length > 0 && <span class="feed-related-cves" title={`同一告知・同内容の関連CVE: ${item.relatedCves.join(', ')}`}>+{item.relatedCves.length} CVE</span>}
               <a class="feed-product-link" href={productPath(item.product)}>{item.product}</a>
               {fixedText && <span class="feed-versions">修正 {fixedText}</span>}
             </div>
@@ -128,7 +129,7 @@ const jsonLd = canonicalUrl ? {
             </div>
           </div>
           <div class="feed-right">
-            <span class:list={['cvss-pill', { muted: item.cvss == null }]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
+            <span class:list={['cvss-pill', cvssSeverityClass(item.cvss)]} title={item.cvss == null ? 'CVSS未評価' : `CVSS ${item.cvssVersion ?? ''}`}>
               {item.cvss?.toFixed(1) ?? '—'}
             </span>
             <span class="label label-kev">KEV</span>

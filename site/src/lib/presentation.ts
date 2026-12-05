@@ -98,6 +98,13 @@ export function shortDate(value: string) {
   return displayDate(value).slice(5);
 }
 
+export function cvssSeverityClass(score: number | null | undefined) {
+  if (score == null) return 'muted';
+  if (score >= 9.0) return 'sev-critical';
+  if (score >= 7.0) return 'sev-high';
+  return 'sev-medium';
+}
+
 export function gaMeasurementId() {
   const id = process.env.SITE_GA_ID?.trim();
   if (!id || !/^G-[A-Z0-9]{6,20}$/.test(id)) return null;
