@@ -47,12 +47,25 @@ for (const { item } of rows) {
 const allProducts = [...productCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ja'));
 const topProducts = allProducts.slice(0, 5);
 
-// 続報・訂正（履歴2件以上または訂正状態）を優先抽出。なければ最新の更新を5件表示
+// 続報・訂正（実質的な更新履歴または訂正状態）を優先抽出。表記ゆれ正規化のみの履歴は除外
+const COSMETIC_REASON_RE = /(?:表記ゆれを正規化|HTML実体参照表記を正規化)/;
 const followUpUpdates = advisories
-  .filter((item) => item.state === 'corrected' || (Array.isArray(item.history) && item.history.length >= 2))
-  .map((item) => {
-    const latest = [...item.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))[0];
-    return { id: item.id, at: latest.at, note: latest.reason };
+  .flatMap((item) => {
+    const entries = Array.isArray(item.history)
+      ? [...item.history].sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+      : [];
+    const substantive = entries.filter(
+      (entry, idx) =>
+        !(idx === entries.length - 1 && /^【新規公開】/.test(entry.reason ?? '')) &&
+        !COSMETIC_REASON_RE.test(entry.reason ?? ''),
+    );
+    if (substantive.length > 0) {
+      return [{ id: item.id, at: substantive[0].at, note: substantive[0].reason }];
+    }
+    if (item.state === 'corrected' && entries.length > 0) {
+      return [{ id: item.id, at: entries[0].at, note: entries[0].reason }];
+    }
+    return [];
   })
   .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
   .slice(0, 5);
