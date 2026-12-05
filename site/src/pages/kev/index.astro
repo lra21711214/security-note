@@ -38,13 +38,13 @@ const unfixedCount = rows.filter(({ fix }) => fix === 'unavailable' || fix === '
 const pagePath = sitePath('kev/');
 const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
 const description =
-  'CISA KEV（悪用確認済み脆弱性カタログ）に掲載されている脆弱性のみを新しい順に表示します。影響範囲・修正版・確認手順を日本語で確認できます。';
+  `CISA KEV（悪用確認済み脆弱性カタログ）に掲載されている ${rows.length}件の脆弱性を新しい順に整理しています。影響範囲・修正版・確認手順の閲覧や KEV 専用 RSS 購読に対応。`;
 const jsonLd = canonicalUrl ? {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'CollectionPage',
-      name: `悪用確認済みの脆弱性（CISA KEV）一覧 | ${siteName}`,
+      name: `悪用確認済みの脆弱性（CISA KEV）一覧 - ${siteName}`,
       description,
       url: canonicalUrl,
       inLanguage: 'ja',

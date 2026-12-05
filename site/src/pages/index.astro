@@ -77,7 +77,8 @@ const recentUpdates = hasFollowUps
       .map((item) => ({ id: item.id, at: item.updatedAt, note: item.title }))
       .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
       .slice(0, 5);
-const homeDescription = '脆弱性の影響範囲、修正版、確認・対策手順を日本語で確認できます。';
+const homeTitle = `${siteName} - CVE 脆弱性の影響範囲と修正版`;
+const homeDescription = '公開されている公式情報をもとに、CVE の影響バージョン・修正版・確認手順を日本語で整理しています。CISA KEV 掲載案件や製品ごとの絞り込みにも対応。';
 const initialRows = rows.slice(0, 20);
 const homeUrl = Astro.site ? new URL(sitePath(), Astro.site).href : null;
 const jsonLd = homeUrl ? {
@@ -86,6 +87,7 @@ const jsonLd = homeUrl ? {
     {
       '@type': 'WebSite',
       name: siteName,
+      alternateName: ['セキュリティ対応ノート', 'security-note'],
       url: homeUrl,
       inLanguage: 'ja',
       description: homeDescription,
@@ -103,7 +105,7 @@ const jsonLd = homeUrl ? {
   ],
 } : null;
 ---
-<Page title="脆弱性一覧" description={homeDescription} path={sitePath()} noindex={preview} activeNav="index" jsonLd={jsonLd}>
+<Page title={homeTitle} rawTitle={true} description={homeDescription} path={sitePath()} noindex={preview} activeNav="index" jsonLd={jsonLd}>
   <div class="index-layout" data-catalog data-index-url={sitePath('advisories-index.json')} data-products-url={sitePath('products/')} data-total-count={rows.length}>
     <aside class="facet-rail" aria-label="絞り込み">
       <div class="rail-card rail-filters">

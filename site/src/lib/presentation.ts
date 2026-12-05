@@ -159,3 +159,65 @@ export function shareSummaryText(item: ArticleFacts, exploit: keyof typeof explo
   ];
   return lines.join('\n');
 }
+
+export function buildAdvisorySeoTitle(item: ArticleFacts & { id: string; title: string; relatedCves?: string[] }) {
+  const relCount = Array.isArray(item.relatedCves) ? item.relatedCves.length : 0;
+  const prefix = relCount > 0 ? `${item.id} 他${relCount}件` : item.id;
+  return `${prefix}: ${item.title}`;
+}
+
+export function buildAdvisorySeoDescription(
+  item: ArticleFacts & { id: string; title: string; product: string; summary: string; relatedCves?: string[] },
+) {
+  const exploit = exploitStatus(item);
+  const fix = fixStatus(item);
+  const fixedVer = fixedSummary(item);
+  const rel = Array.isArray(item.relatedCves) ? item.relatedCves : [];
+
+  const facts: string[] = [];
+  if (item.cvss != null) facts.push(`CVSS ${item.cvss.toFixed(1)}`);
+  if (exploit === 'confirmed') facts.push('CISA KEV 悪用確認済み');
+  if (fixedVer && fixedVer.length <= 24) {
+    facts.push(`修正版 ${fixedVer}`);
+  } else if (fix === 'available') {
+    facts.push('修正版公開済み');
+  } else if (fix === 'unavailable') {
+    facts.push('未修正');
+  } else if (exploit === 'confirmed') {
+    facts.push('修正版未確認');
+  }
+  const factParen = facts.length > 0 ? `（${facts.join('、')}）` : '';
+
+  const formatRelatedCves = (cves: string[]) => {
+    const shown = cves.slice(0, 3);
+    if (shown.length === 0) return '';
+    const m0 = shown[0].match(/^(CVE-\d{4}-)(\d+)$/i);
+    const prefix0 = m0 ? m0[1].toUpperCase() : '';
+    const formatted = shown.map((cve, idx) => {
+      if (idx === 0 || !prefix0) return cve;
+      return cve.toUpperCase().startsWith(prefix0) ? cve.slice(prefix0.length) : cve;
+    });
+    return `${formatted.join(' / ')}${cves.length > 3 ? ' 他' : ''}`;
+  };
+
+  const tail =
+    rel.length > 0
+      ? `同一告知の ${formatRelatedCves(rel)} も共通です。`
+      : fix === 'available' || fix === 'partial'
+        ? '影響範囲と確認・更新手順を記載しています。'
+        : '影響条件と公式対処方針を記載しています。';
+
+  const cleanSummary = item.summary.replace(/\s+/g, ' ').trim();
+  const firstSentence = (cleanSummary.split('。')[0] || item.title).trim();
+  const budget = Math.max(36, 118 - factParen.length - tail.length - 1);
+  let lead = firstSentence;
+  if (lead.length > budget) {
+    const base = item.title.trim();
+    if (base.length <= Math.max(budget, 58)) {
+      lead = base;
+    } else {
+      lead = `${base.slice(0, 56).replace(/[、,\s]+$/, '')}…`;
+    }
+  }
+  return `${lead}${factParen}。${tail}`;
+}

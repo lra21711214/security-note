@@ -60,13 +60,13 @@ const slug = productSlug(productName);
 const pagePath = productPath(productName);
 const rssPath = sitePath(`products/${slug}/rss.xml`);
 const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
-const description = `${productName} に関する脆弱性（CVE）${rows.length}件${kevCount > 0 ? `（悪用確認済み ${kevCount}件）` : ''}の影響範囲・修正版・確認手順を日本語でまとめています。`;
+const description = `${productName} に関連する CVE ${rows.length}件${kevCount > 0 ? `（うち CISA KEV ${kevCount}件）` : ''}の一覧です。各脆弱性の影響バージョン、修正版、確認・更新手順を掲載しています。専用 RSS での購読にも対応。`;
 const jsonLd = canonicalUrl ? {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'CollectionPage',
-      name: `${productName} の脆弱性一覧 | ${siteName}`,
+      name: `${productName} の脆弱性一覧 - ${siteName}`,
       description,
       url: canonicalUrl,
       inLanguage: 'ja',

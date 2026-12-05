@@ -3,7 +3,7 @@ import '../styles/site.css';
 import { gaMeasurementId, googleSiteVerification, isSiteBeta, issueBaseUrl, siteName } from '../lib/presentation';
 import { sitePath } from '../lib/urls';
 
-const { title, description, path, noindex = false, activeNav = '', jsonLd = null, ogType = 'website', ogImage = sitePath('og/default.png'), extraRss = null } = Astro.props;
+const { title, description, path, noindex = false, activeNav = '', jsonLd = null, ogType = 'website', ogImage = sitePath('og/default.png'), extraRss = null, rawTitle = false } = Astro.props;
 const canonical = path && Astro.site ? new URL(path, Astro.site) : null;
 const ogImageUrl = ogImage && Astro.site ? new URL(ogImage, Astro.site) : null;
 const issueBase = issueBaseUrl();
@@ -11,7 +11,7 @@ const gaId = gaMeasurementId();
 const googleVerification = googleSiteVerification();
 const beta = isSiteBeta();
 const hideFromSearch = noindex || process.env.SITE_NOINDEX === '1';
-const fullTitle = `${title} | ${siteName}`;
+const fullTitle = rawTitle ? title : `${title} - ${siteName}`;
 ---
 <!doctype html>
 <html lang="ja">

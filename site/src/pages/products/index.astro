@@ -59,13 +59,13 @@ const groupedCategories = CATEGORY_ORDER
 
 const pagePath = sitePath('products/');
 const canonicalUrl = Astro.site ? new URL(pagePath, Astro.site).href : null;
-const description = '掲載している対象製品を分野別に一覧表示します。製品ごとのCVEアドバイザリ確認やマイウォッチ登録が可能です。';
+const description = `掲載している対象製品（${products.length}製品）を分野別に一覧表示しています。製品ごとの CVE・修正版の確認やマイウォッチ登録、製品別 RSS 購読に対応。`;
 const jsonLd = canonicalUrl ? {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'CollectionPage',
-      name: `製品一覧 | ${siteName}`,
+      name: `製品一覧 - ${siteName}`,
       description,
       url: canonicalUrl,
       inLanguage: 'ja',

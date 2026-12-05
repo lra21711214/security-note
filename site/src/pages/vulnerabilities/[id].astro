@@ -4,7 +4,7 @@ import '../../styles/article-v5.css';
 import ArticleText from '../../components/ArticleText.astro';
 import DistributionArticle from '../../components/DistributionArticle.astro';
 import { loadCatalog } from '../../lib/catalog.mjs';
-import { displayDate, displayTime, exploitLabels, exploitStatus, fixLabels, fixStatus, siteName } from '../../lib/presentation';
+import { buildAdvisorySeoDescription, buildAdvisorySeoTitle, displayDate, displayTime, exploitLabels, exploitStatus, fixLabels, fixStatus, siteName } from '../../lib/presentation';
 import { classifyCategory } from '../../lib/taxonomy';
 import { advisoryPath, productPath, sitePath } from '../../lib/urls';
 
@@ -36,13 +36,27 @@ const exploit = exploitStatus(item);
 const fix = fixStatus(item);
 const canonicalUrl = Astro.site ? new URL(path, Astro.site).href : null;
 const ogImageAbs = Astro.site ? new URL(ogImagePath, Astro.site).href : null;
+const seoTitle = buildAdvisorySeoTitle(item);
+const seoDescription = buildAdvisorySeoDescription(item);
+const seoKeywords = [
+  item.id,
+  ...(Array.isArray(item.relatedCves) ? item.relatedCves : []),
+  item.product,
+  category.label,
+  ...(exploit === 'confirmed' ? ['CISA KEV'] : []),
+].join(', ');
 const jsonLd = canonicalUrl ? {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'TechArticle',
-      headline: `${item.id} ${item.title}`,
-      description: item.summary,
+      headline: seoTitle,
+      description: seoDescription,
+      keywords: seoKeywords,
+      about: {
+        '@type': 'SoftwareApplication',
+        name: item.product,
+      },
       url: canonicalUrl,
       ...(ogImageAbs ? { image: ogImageAbs } : {}),
       inLanguage: 'ja',
@@ -80,7 +94,7 @@ const share = new URL('https://x.com/intent/tweet');
 share.searchParams.set('text', `${item.id}：${item.title}（CVSS ${item.cvssVersion ?? ''}: ${score} / ${fixLabels[fix]}）`);
 if (canonicalUrl) share.searchParams.set('url', canonicalUrl);
 ---
-<Page title={`${item.id} ${item.title}`} description={item.summary} path={path} noindex={item.noindex} jsonLd={jsonLd} ogType="article" ogImage={ogImagePath}>
+<Page title={seoTitle} rawTitle={true} description={seoDescription} path={path} noindex={item.noindex} jsonLd={jsonLd} ogType="article" ogImage={ogImagePath}>
   <div class="article-v5">
     <nav class="breadcrumb" aria-label="パンくず">
       <a href={sitePath()}>一覧</a><span aria-hidden="true">/</span>
