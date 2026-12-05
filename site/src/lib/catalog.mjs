@@ -170,10 +170,11 @@ export function validateAdvisory(advisory, name) {
 
 export function loadCatalog() {
   const ids = new Set();
-  const files = readdirSync(resolve(root, 'catalog')).filter((name) => name.endsWith('.json'));
+  const catalogDir = process.env.CATALOG_DIR ? resolve(process.env.CATALOG_DIR) : resolve(root, 'catalog');
+  const files = readdirSync(catalogDir).filter((name) => name.endsWith('.json'));
 
   return files.map((name) => {
-    const advisory = read(`catalog/${name}`);
+    const advisory = JSON.parse(readFileSync(resolve(catalogDir, name), 'utf8'));
     if (ids.has(advisory?.id)) throw new Error(`Duplicate advisory ID: ${advisory.id}`);
     const verified = validateAdvisory(advisory, name);
     if (process.env.PAGES_PUBLISH === '1' && (verified.noindex || verified.schemaVersion !== 2)) {

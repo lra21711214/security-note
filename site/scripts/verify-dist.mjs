@@ -74,6 +74,11 @@ for (const { slug } of listedProducts.values()) {
 const indexJson = JSON.parse(read('advisories-index.json'));
 const listedCount = advisories.filter((item) => item.listed).length;
 assert(Array.isArray(indexJson) && indexJson.length === listedCount, 'Invalid advisories-index.json count');
+const indexJsonIds = new Set(indexJson.map((entry) => entry.id.toLowerCase()));
+for (const entry of indexJson.slice(0, 20)) {
+  const entryPath = `vulnerabilities/${entry.id.toLowerCase()}/`;
+  assert(index.includes(`href="${base}/${entryPath}"`), `Initial SSR index missing ${entry.id}`);
+}
 
 // SEO-07: Verify non-empty unique <title>, non-empty <meta name="description">, OGP, and canonical on all main HTML pages
 const seenTitles = new Map();
@@ -142,7 +147,10 @@ for (const { id, noindex, listed, schemaVersion, visible, state, scope } of advi
   assert(ogPng.subarray(0, 4).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47])), `${id}: invalid og/${id.toLowerCase()}.png`);
   const html = read(`${path}index.html`);
   const canonical = `${origin}${base}/${path}`;
-  assert.equal(index.includes(`href="${base}/${path}"`), listed, `Index listing mismatch for ${id}`);
+  assert.equal(indexJsonIds.has(id.toLowerCase()), listed, `Index listing mismatch for ${id}`);
+  if (!listed) {
+    assert(!index.includes(`href="${base}/${path}"`), `Unlisted advisory ${id} leaked into index.html`);
+  }
   assert(html.includes(`href="${canonical}"`), `Wrong canonical for ${id}`);
   assert.equal(html.includes('content="noindex"'), siteNoindex || noindex);
   assert.equal(sitemap.includes(`<loc>${canonical}</loc>`), !siteNoindex && !noindex);
