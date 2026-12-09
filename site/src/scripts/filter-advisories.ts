@@ -385,18 +385,24 @@ if (catalog && form && input && list && select && reset && count && empty) {
     const now = new Date();
     const today = showDayHeaders ? jstYmd(now) : '';
     const yesterday = showDayHeaders ? jstYmd(new Date(now.getTime() - 86_400_000)) : '';
-    const dayCounts = new Map<string, number>();
+    const dayAttr = select.value === 'updated' ? 'updatedDay' : 'addedDay';
+    const dayTotalCounts = new Map<string, number>();
+    const dayPageCounts = new Map<string, number>();
     if (showDayHeaders) {
+      for (const item of visibleItems) {
+        const day = item[dayAttr];
+        if (day) dayTotalCounts.set(day, (dayTotalCounts.get(day) ?? 0) + 1);
+      }
       for (const item of pageItems) {
-        const day = select.value === 'updated' ? item.updatedDay : item.addedDay;
-        if (day) dayCounts.set(day, (dayCounts.get(day) ?? 0) + 1);
+        const day = item[dayAttr];
+        if (day) dayPageCounts.set(day, (dayPageCounts.get(day) ?? 0) + 1);
       }
     }
 
     let prevDay = '';
     for (const item of pageItems) {
       if (showDayHeaders) {
-        const day = select.value === 'updated' ? item.updatedDay : item.addedDay;
+        const day = item[dayAttr];
         if (day && day !== prevDay) {
           prevDay = day;
           const headerLi = document.createElement('li');
@@ -406,7 +412,11 @@ if (catalog && form && input && list && select && reset && count && empty) {
           const spanLabel = document.createElement('span');
           spanLabel.textContent = label;
           const spanCount = document.createElement('span');
-          spanCount.textContent = `${dayCounts.get(day) ?? 0}件`;
+          const totalForDay = dayTotalCounts.get(day) ?? 0;
+          const pageForDay = dayPageCounts.get(day) ?? 0;
+          spanCount.textContent = totalForDay > pageForDay
+            ? `全${totalForDay}件（このページ ${pageForDay}件）`
+            : `${totalForDay}件`;
           headerLi.append(spanLabel, spanCount);
           frag.append(headerLi);
         }

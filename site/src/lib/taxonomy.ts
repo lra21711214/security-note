@@ -54,10 +54,10 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   { category: 'os_virt', match: /vmware|vcenter|esxi|broadcom|xen\s*orchestra|saltstack/i, aliases: ['vmware', 'broadcom', 'vcenter', 'ブイセンター', '仮想化'] },
   { category: 'os_virt', match: /ubuntu|debian|red\s*hat|rhel|almalinux|rocky|alpine|windows\s*server|linux\s*kernel/i, aliases: ['os', 'linux', 'サーバos'] },
 
-  { category: 'app_cms', match: /wordpress/i, aliases: ['wordpress', 'ワードプレス', 'wp', 'cms'] },
+  { category: 'app_cms', match: /wordpress|backwpup/i, aliases: ['wordpress', 'ワードプレス', 'wp', 'cms'] },
   { category: 'app_cms', match: /pleasanter|implem/i, aliases: ['プリザンター', 'pleasanter', 'インプリム', 'ローコード'] },
   { category: 'app_cms', match: /tellus|fuji\s*electric|hakko/i, aliases: ['富士電機', '発紘電機', 'tellus', 'scada', '制御'] },
-  { category: 'app_cms', match: /redcap|aspera|gitlab|jenkins|jira|confluence|drupal|typo3|movable\s*type|ec-cube|cybozu|garoon|kintone|zabbix|redmine|adobe\s*commerce|sap\s*netweaver|exchange\s*server|acronis|n-able|optimizely/i, aliases: ['業務アプリ', 'cms', 'エンタープライズ'] },
+  { category: 'app_cms', match: /redcap|aspera|gitlab|jenkins|jira|confluence|drupal|typo3|movable\s*type|ec-cube|cybozu|garoon|kintone|zabbix|redmine|adobe\s*commerce|coldfusion|sap\s*netweaver|exchange\s*server|sharepoint|weborca|jp1|acronis|n-able|optimizely/i, aliases: ['業務アプリ', 'cms', 'エンタープライズ'] },
 
   { category: 'client_other', match: /chrome|chromium|firefox|edge|safari/i, aliases: ['クローム', 'chrome', 'chromium', 'google', 'ブラウザ'] },
   { category: 'client_other', match: /imperial\s*palaces|宮内庁|android|ios|macos|microsoft\s*365|office|acrobat|zoom|winscp|7-zip/i, aliases: ['クライアント', 'アプリ', 'モバイル', '宮内庁'] },
