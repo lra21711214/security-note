@@ -35,7 +35,7 @@ jobs:
       - uses: actions/configure-pages@v5
         id: pages
       - name: Restore OGP image cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: site/.og-cache
           key: og-cache-v1-${{ hashFiles('site/src/lib/og.ts', 'site/src/assets/fonts/*') }}-${{ github.run_id }}
