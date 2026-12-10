@@ -49,10 +49,10 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   { category: 'web_oss', match: /openssh/i, aliases: ['openssh', 'ssh', 'sshd', 'alpine', 'musl'] },
   { category: 'web_oss', match: /\bbind\b|isc\s*bind/i, aliases: ['bind', 'isc bind', 'dns', 'named'] },
   { category: 'web_oss', match: /apache\s*(?:roller|axis|http|tomcat|struts)|httpd|nginx|haproxy|envoy|openssl|curl|sudo|samba|rejetto|hfs/i, aliases: ['apache', 'アパッチ', 'webサーバ', 'ミドルウェア'] },
-  { category: 'web_oss', match: /puppet|freeswitch|unrealircd|gpustack|postgresql|psqlodbc|mysql|mariadb|redis|mongodb|kubernetes|docker|grafana|kibana|elastic|geoserver|red\s*hat\s*directory|ping\s*identity|openwave|monai|azure\s*api\s*management/i, aliases: ['oss', 'インフラ', 'サーバ'] },
+  { category: 'web_oss', match: /puppet|freeswitch|unrealircd|gpustack|postgresql|psqlodbc|mysql|mariadb|redis|valkey|mongodb|kubernetes|docker|grafana|kibana|elastic|geoserver|red\s*hat\s*directory|ping\s*identity|opensaml|openwave|monai|azure\s*api\s*management/i, aliases: ['oss', 'インフラ', 'サーバ'] },
 
   { category: 'os_virt', match: /vmware|vcenter|esxi|broadcom|xen\s*orchestra|saltstack/i, aliases: ['vmware', 'broadcom', 'vcenter', 'ブイセンター', '仮想化'] },
-  { category: 'os_virt', match: /ubuntu|debian|red\s*hat|rhel|almalinux|rocky|alpine|windows\s*server|linux\s*kernel/i, aliases: ['os', 'linux', 'サーバos'] },
+  { category: 'os_virt', match: /ubuntu|debian|red\s*hat|rhel|almalinux|rocky|alpine|windows\s*server|microsoft\s+windows\b|\blinux\b/i, aliases: ['os', 'linux', 'サーバos'] },
 
   { category: 'app_cms', match: /wordpress|backwpup/i, aliases: ['wordpress', 'ワードプレス', 'wp', 'cms'] },
   { category: 'app_cms', match: /pleasanter|implem/i, aliases: ['プリザンター', 'pleasanter', 'インプリム', 'ローコード'] },
