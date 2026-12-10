@@ -14,7 +14,7 @@ const watchHint = catalog?.querySelector<HTMLElement>('[data-watch-hint]');
 const pagination = catalog?.querySelector<HTMLElement>('[data-pagination]');
 
 if (catalog && form && input && list && select && reset && count && empty) {
-  const PAGE_SIZE = 20;
+  const PAGE_SIZE = 40;
   const VIEW_KEY = 'security-note:view-mode';
   const indexUrl = catalog.dataset.indexUrl ?? '';
   const productsUrl = catalog.dataset.productsUrl ?? '/products/';

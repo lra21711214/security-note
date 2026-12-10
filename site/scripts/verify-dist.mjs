@@ -75,7 +75,7 @@ const indexJson = JSON.parse(read('advisories-index.json'));
 const listedCount = advisories.filter((item) => item.listed).length;
 assert(Array.isArray(indexJson) && indexJson.length === listedCount, 'Invalid advisories-index.json count');
 const indexJsonIds = new Set(indexJson.map((entry) => entry.id.toLowerCase()));
-for (const entry of indexJson.slice(0, 20)) {
+for (const entry of indexJson.slice(0, 40)) {
   const entryPath = `vulnerabilities/${entry.id.toLowerCase()}/`;
   assert(index.includes(`href="${base}/${entryPath}"`), `Initial SSR index missing ${entry.id}`);
 }

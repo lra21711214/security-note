@@ -79,7 +79,7 @@ const recentUpdates = hasFollowUps
       .slice(0, 5);
 const homeTitle = `${siteName} - CVE 脆弱性の影響範囲と修正版`;
 const homeDescription = '公開されている公式情報をもとに、CVE の影響バージョン・修正版・確認手順を日本語で整理しています。CISA KEV 掲載案件や製品ごとの絞り込みにも対応。';
-const initialRows = rows.slice(0, 20);
+const initialRows = rows.slice(0, 40);
 const homeUrl = Astro.site ? new URL(sitePath(), Astro.site).href : null;
 const jsonLd = homeUrl ? {
   '@context': 'https://schema.org',
