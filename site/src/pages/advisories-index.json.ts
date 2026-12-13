@@ -9,7 +9,7 @@ import {
   fixLabels,
   fixStatus,
 } from '../lib/presentation';
-import { classifyCategory, searchAliasesFor } from '../lib/taxonomy';
+import { classifyCategory } from '../lib/taxonomy';
 import { advisoryPath } from '../lib/urls';
 
 export type AdvisoryIndexItem = {
@@ -47,18 +47,16 @@ export const GET: APIRoute = () => {
         : [];
       const addedAt = item.publishedAt ?? historyTimes[0] ?? item.updatedAt;
       const category = classifyCategory(item.product, item.title);
-      const aliases = searchAliasesFor(item.product, item.title, item.visible);
       const exploit = exploitStatus(item);
       const fix = fixStatus(item);
       const relatedCves = Array.isArray(item.relatedCves) ? item.relatedCves : [];
-      const rawSearch = [
-        item.id,
-        relatedCves.join(' '),
-        item.product,
-        item.title,
-        item.summary,
-        aliases,
-      ]
+      const extraDistTokens = new Set<string>();
+      for (const dist of item.visible ?? []) {
+        if (dist.provider) extraDistTokens.add(dist.provider);
+        if (dist.package) extraDistTokens.add(dist.package);
+      }
+      // Keep only fields not already duplicated in id/relatedCves/product/title or client taxonomy aliases.
+      const rawSearch = [item.summary, ...extraDistTokens]
         .filter(Boolean)
         .join(' ')
         .normalize('NFKC')

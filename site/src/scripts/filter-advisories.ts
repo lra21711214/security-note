@@ -1,3 +1,4 @@
+import { searchAliasesFor } from '../lib/taxonomy';
 import { loadWatchedProducts } from '../lib/watchlist';
 import type { AdvisoryIndexItem } from '../pages/advisories-index.json';
 
@@ -37,6 +38,20 @@ if (catalog && form && input && list && select && reset && count && empty) {
 
   const normalize = (value: string) => value.normalize('NFKC').trim().toLowerCase();
   const compact = (value: string) => value.replace(/[\s-]/g, '');
+
+  function hydrateSearchText(item: AdvisoryIndexItem): AdvisoryIndexItem {
+    const combined = [
+      item.id,
+      ...(Array.isArray(item.relatedCves) ? item.relatedCves : []),
+      item.product,
+      item.title,
+      item.search,
+      searchAliasesFor(item.product, item.title),
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return { ...item, search: normalize(combined) };
+  }
 
   function parseSsrFallback(): AdvisoryIndexItem[] {
     const domRows = [...list!.querySelectorAll<HTMLElement>('[data-item]')];
@@ -578,7 +593,7 @@ if (catalog && form && input && list && select && reset && count && empty) {
       .then((res) => (res.ok ? res.json() : null))
       .then((data: AdvisoryIndexItem[] | null) => {
         if (Array.isArray(data) && data.length > 0) {
-          items = data;
+          items = data.map(hydrateSearchText);
           indexLoaded = true;
           render(false);
         }
