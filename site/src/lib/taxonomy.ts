@@ -39,7 +39,7 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   { category: 'network', match: /elecom|wrc-|tp-link|deco/i, aliases: ['エレコム', 'elecom', 'tp-link', '無線lan', 'ルータ', 'wi-fi'] },
   { category: 'network', match: /softbank|air\s*terminal/i, aliases: ['ソフトバンク', 'softbank', 'airターミナル', 'ルータ'] },
   { category: 'network', match: /ruijie|danfoss|塚本無線|wtw-|mitel|micollab|zoraxy|zyxel|zywall|wlx\d+|symetrix/i, aliases: ['ruijie', 'ルータ', 'ネットワーク機器', 'iot'] },
-  { category: 'network', match: /synology|qnap|buffalo|yamaha|allied|aterm/i, aliases: ['nas', 'synology', 'dsm', 'ルータ', 'シノロジー'] },
+  { category: 'network', match: /synology|qnap|buffalo|yamaha|allied|\baterm\b/i, aliases: ['nas', 'synology', 'dsm', 'ルータ', 'シノロジー'] },
 
   { category: 'runtime', match: /\bphp\b|php-fpm/i, aliases: ['php', 'php-fpm', 'ピーエイチピー', 'ランタイム'] },
   { category: 'runtime', match: /java|openjdk|jdk/i, aliases: ['java', 'openjdk', 'oracle java', 'jdk', 'ジャバ'] },
@@ -57,10 +57,10 @@ const TAXONOMY_RULES: TaxonomyRule[] = [
   { category: 'app_cms', match: /wordpress|backwpup/i, aliases: ['wordpress', 'ワードプレス', 'wp', 'cms'] },
   { category: 'app_cms', match: /pleasanter|implem/i, aliases: ['プリザンター', 'pleasanter', 'インプリム', 'ローコード'] },
   { category: 'app_cms', match: /tellus|fuji\s*electric|hakko/i, aliases: ['富士電機', '発紘電機', 'tellus', 'scada', '制御'] },
-  { category: 'app_cms', match: /redcap|aspera|gitlab|jenkins|teamcity|jira|confluence|drupal|typo3|movable\s*type|ec-cube|cybozu|garoon|kintone|zabbix|redmine|adobe\s*commerce|experience\s+manager|coldfusion|sap\s*netweaver|exchange\s*server|sharepoint|servicenow|liferay|filemaker|onlyoffice|groupsession|veeam|easyflow|vt\s+studio|kv\s+studio|weborca|jp1|acronis|n-able|optimizely/i, aliases: ['業務アプリ', 'cms', 'エンタープライズ'] },
+  { category: 'app_cms', match: /redcap|aspera|gitlab|jenkins|teamcity|jira|confluence|drupal|typo3|movable\s*type|ec-cube|cybozu|garoon|kintone|growi|zabbix|redmine|adobe\s*commerce|experience\s+manager|coldfusion|sap\s*netweaver|exchange\s*server|sharepoint|servicenow|liferay|filemaker|onlyoffice|groupsession|veeam|easyflow|vt\s+studio|kv\s+studio|weborca|jp1|acronis|n-able|optimizely/i, aliases: ['業務アプリ', 'cms', 'エンタープライズ'] },
 
   { category: 'client_other', match: /chrome|chromium|firefox|edge|safari/i, aliases: ['クローム', 'chrome', 'chromium', 'google', 'ブラウザ'] },
-  { category: 'client_other', match: /imperial\s*palaces|宮内庁|android|ios|macos|microsoft\s*365|office|acrobat|zoom|winscp|7-zip/i, aliases: ['クライアント', 'アプリ', 'モバイル', '宮内庁'] },
+  { category: 'client_other', match: /imperial\s*palaces|宮内庁|android|ios|macos|microsoft\s*365|office|acrobat|zoom|winscp|tera\s*term|7-zip/i, aliases: ['クライアント', 'アプリ', 'モバイル', '宮内庁'] },
 ];
 
 export function classifyCategory(product: string, title = ''): { id: CategoryId; label: string } {
